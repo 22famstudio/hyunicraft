@@ -1110,7 +1110,7 @@ const HELP = [
   ['🏞️', '땅을 파고 물을 부어 연못을 만들고, 잡은 물고기를 물에 넣어 줘요'], ['🦈', '상어는 물속에서 물어요! 조심해요'],
   ['🐋', '사막 바다와 초원 바다에 거대한 바다 괴물이 살아요! 멀리서 구경해요'], ['💥', '괴물 가까이 헤엄치면 하트가 3~4개 깎여요'],
   ['🎯', '블룹은 톡 누르면 50번에 1번 잡을 수 있어요'],
-  ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 멀리 떨어져요! 3초 뒤 펑'],
+  ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 멀리 떨어져요! 2초 뒤 펑'],
 ];
 let bookTab = '블록';
 function renderBook() {
@@ -1292,7 +1292,7 @@ function useBlock(h) {
   const o = BL[h.id];
   if (o.bed) return useBed(h);
   if (o.door) return toggleDoor(h);
-  if (h.id === B.tnt) return lightTnt(h.x, h.y, h.z, 3);
+  if (h.id === B.tnt) return lightTnt(h.x, h.y, h.z, 2);
 }
 function doPlace(p) {
   const { tx, ty, tz, sel } = p;
