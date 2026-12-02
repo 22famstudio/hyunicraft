@@ -296,7 +296,7 @@ const RECIPES = [
   R(B.bed, 1, [[B.planks, 2], [B.wool, 2]], '밤에 누르면 아침이 돼요'),
   R(B.door, 1, [[B.planks, 3]], '놓기 모드에서 누르면 열려요'), R(B.whitedoor, 1, [[B.birchplanks, 2], [B.white, 1]], '놓기 모드에서 누르면 열려요'),
   R(B.pinkdoor, 1, [[B.cherryplanks, 3]], '놓기 모드에서 누르면 열려요'),
-  R(B.sword, 1, [[B.planks, 2]], '좀비를 한 번에 물리쳐요'), R(B.bow, 1, [[B.planks, 2], [B.wool, 1]], '들고 누르면 화살을 쏴요'),
+  R(B.sword, 1, [[B.planks, 2]], '좀비를 4번 치면 물리쳐요'), R(B.bow, 1, [[B.planks, 2], [B.wool, 1]], '들고 누르면 화살을 쏴요'),
   R(B.tnt, 1, [[B.sand, 2], [B.coal, 1]], '놓기 모드에서 누르면 펑!'), R(B.turret, 1, [[B.iron, 2], [B.stone, 2]], '좀비가 오면 자동으로 쏴요'),
 ];
 FURN.forEach(id => { const o = BL[id]; RECIPES.push(R(id, o.n || 1, o.rec, o.bed ? '밤에 누르면 아침이 돼요' : o.light ? '주변이 환해져요' : '집을 꾸며요')); });

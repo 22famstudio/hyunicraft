@@ -241,7 +241,7 @@ function scanLights() {
 
 // ================================================================ GAME STATE
 const SAVE_KEY = 'hyunicraft_save_v2';
-let seed = 1, edits = new Map();
+let seed = 1, edits = new Map(), baseWorld = null;
 let inv = {}, slots = [0, 0, 0, 0, 0, 0], selSlot = 0, bagTarget = 0, mode = 'mine', inf = false, soundOn = true;
 let time = 0.05, running = false, paused = false;
 let spawn = new V3(190, 30, 128);
@@ -604,7 +604,7 @@ const MOB = {
     bx(0, 1.0, .7, .5, .45, .32, 0xf5f5f5), bx(0, .88, .88, .42, .2, .06, 0xf2b8b8), bx(-.2, 1.27, .7, .06, .14, .06, 0xeeeecc), bx(.2, 1.27, .7, .06, .14, .06, 0xeeeecc), ...eyes(1.08, .865, .14)] },
   rabbit: { name: '토끼', w: .2, h: .6, speed: 1.8, land: true, zones: [3, 4], count: 8, parts: [bx(0, .2, 0, .28, .25, .4, 0xd8c0a0), bx(0, .38, .2, .22, .2, .2, 0xd8c0a0), bx(-.05, .56, .18, .06, .2, .05, 0xd8c0a0), bx(.05, .56, .18, .06, .2, .05, 0xd8c0a0), bx(0, .25, -.22, .1, .1, .06, 0xffffff), ...eyes(.42, .305, .07), bx(0, .36, .305, .05, .04, .01, 0xff8aa0)] },
   penguin: { name: '펭귄', w: .22, h: .9, speed: .9, land: true, zones: [2], count: 10, parts: [bx(0, .38, 0, .4, .6, .35, 0x222222), bx(0, .36, .16, .3, .48, .06, 0xfafafa), bx(0, .76, 0, .3, .26, .3, 0x222222), bx(0, .73, .18, .08, .05, .1, 0xffa020), bx(-.1, .03, .08, .1, .05, .16, 0xffa020), bx(.1, .03, .08, .1, .05, .16, 0xffa020), bx(-.23, .42, 0, .05, .3, .15, 0x222222), bx(.23, .42, 0, .05, .3, .15, 0x222222), ...eyes(.8, .155, .07, 0xffffff)] },
-  zombie: { name: '좀비', w: .3, h: 1.85, speed: 1.7, land: true, hp: 3, parts: [bx(-.13, .36, 0, .24, .72, .26, 0x3b4fa0), bx(.13, .36, 0, .24, .72, .26, 0x3b4fa0), bx(0, 1.07, 0, .6, .7, .32, 0x2aa79b),
+  zombie: { name: '좀비', w: .3, h: 1.85, speed: 1.7, land: true, hp: 4, parts: [bx(-.13, .36, 0, .24, .72, .26, 0x3b4fa0), bx(.13, .36, 0, .24, .72, .26, 0x3b4fa0), bx(0, 1.07, 0, .6, .7, .32, 0x2aa79b),
     bx(-.4, 1.27, .26, .2, .2, .66, 0x6abf5a), bx(.4, 1.27, .26, .2, .2, .66, 0x6abf5a), bx(0, 1.62, 0, .5, .5, .5, 0x6abf5a), ...eyes(1.67, .255, .12, 0x111111), bx(0, 1.5, .255, .22, .05, .02, 0x2e5a2a)] },
   clownfish: { name: '흰동가리', w: .2, h: .3, speed: 1.4, sea: true, count: 8, parts: [bx(0, 0, 0, .14, .26, .42, 0xff7a1a), bx(0, 0, .08, .15, .27, .06, 0xffffff), bx(0, 0, -.1, .15, .27, .05, 0xffffff), bx(0, 0, -.27, .04, .22, .12, 0xff7a1a), ...seaEyes(.05, .15, .075)] },
   bluetang: { name: '블루탱', w: .2, h: .34, speed: 1.6, sea: true, count: 8, parts: [bx(0, 0, 0, .12, .32, .48, 0x2a5ae0), bx(0, .06, 0, .125, .06, .36, 0x111a40), bx(0, 0, -.3, .04, .26, .14, 0xffd020), ...seaEyes(.06, .17, .065)] },
@@ -765,10 +765,10 @@ const matGlowSpots = new THREE.MeshBasicMaterial({ vertexColors: true }); // nev
 function geoTiled(list, tile) { const mb = new MB(); for (const p of list) mb.box(p[0], p[1], p[2], p[3], p[4], p[5], p[6], tile); return mb.geometry(); }
 const MONSTERS = [
   { type: 'toothshark', name: '그림자 이빨상어', scale: 21, tile: T.gravel, side: 'south', phase: 0, radius: .25 },
-  { type: 'spearmonster', name: '창턱 괴물', scale: 25, tile: T.logside, side: 'south', phase: Math.PI, radius: .2 },
+  { type: 'spearmonster', name: '창턱 괴물', scale: 25, tile: T.logside, side: 'north', phase: Math.PI, radius: .2 },
   { type: 'bloop', name: '블룹', scale: 28, tile: T.gravel, side: 'east', phase: 0, radius: .48, catchable: true },
 ];
-const PATROL = { east: { cx: W + 30, cz: 128, rx: 12, rz: 75 }, south: { cx: 190, cz: D + 30, rx: 70, rz: 12 } };
+const PATROL = { east: { cx: W + 30, cz: 128, rx: 12, rz: 75 }, south: { cx: 190, cz: D + 30, rx: 70, rz: 12 }, north: { cx: 190, cz: -30, rx: 70, rz: 12 } };
 const monsters = [];
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); }; // 이/가, 은/는
 function initMonsters() {
@@ -794,6 +794,7 @@ function placeMonster(m, t) {
 }
 function clampHead(m) {
   if (m.def.side === 'east') { m.head.x = Math.max(m.head.x, W - 10); m.head.z = clamp(m.head.z, 20, D - 20); }
+  else if (m.def.side === 'north') { m.head.z = Math.min(m.head.z, 4); m.head.x = clamp(m.head.x, 120, W + 40); }
   else { m.head.z = Math.max(m.head.z, D - 10); m.head.x = clamp(m.head.x, 120, W + 40); }
 }
 const _seg = new V3();
@@ -806,7 +807,7 @@ function updateMonsters(dt, t) {
   for (const m of monsters) {
     if (m.gone > 0) { m.gone -= dt; if (m.gone <= 0) { m.mesh.visible = true; } else continue; }
     const P = PATROL[m.def.side], pp = player.pos;
-    const near = m.def.side === 'east' ? pp.x > W - 35 : pp.z > D - 35;
+    const near = m.def.side === 'east' ? pp.x > W - 35 : m.def.side === 'north' ? pp.z < 35 : pp.z > D - 35;
     const wet = player.inWater || pp.y < SEA + 1.5;
     const dHead = Math.hypot(pp.x - m.head.x, pp.z - m.head.z);
     const wasHunting = m.hunting;
@@ -851,6 +852,24 @@ function tapMonster(m) {
     toast('🎉 우와! 블룹을 잡았어요!! 가방 동물 칸을 봐요', 3500);
     m.mesh.visible = false; m.gone = 180; m.hunting = false;
   } else { sfx.splash(); toast('블룹이 휙 피했어요! 🐋 (50번에 1번 잡혀요)', 1300); }
+}
+
+// every morning the mountain (zone 0) and the desert (zone 4) grow back. Meadow, forest and snow keep what you built.
+const REGEN_ZONES = [0, 4];
+function regenZones() {
+  if (!baseWorld) return 0;
+  let n = 0;
+  for (const [i] of [...edits]) {
+    const x = i % W, z = ((i / W) | 0) % D, y = (i / (W * D)) | 0;
+    if (!REGEN_ZONES.includes(zoneMap[z * W + x])) continue;
+    setBlock(x, y, z, baseWorld[i], false); edits.delete(i); n++;
+  }
+  if (!n) return 0;
+  let guard = 0; while (boxHits(player) && guard++ < 60) player.pos.y += 1; // never trap the player inside regrown rock
+  for (const m of mobs.slice()) { // pond fish whose pond grew back go home to the bag
+    if (m.pet && get(Math.floor(m.pos.x), Math.floor(m.pos.y), Math.floor(m.pos.z)) !== B.water) { addItem(ANIMAL_ID[m.type], 1, true); m.remove(); }
+  }
+  return n;
 }
 
 let zombieTimer = 0, zombieGrace = 0;
@@ -1083,7 +1102,7 @@ const HELP = [
   ['⛰️', '산: 철, 금, 보석, 루비, 색깔 바위'], ['🌳', '숲: 참나무, 자작나무, 벚나무, 버섯'],
   ['🌼', '초원: 꽃, 풀, 호박, 수박, 건초'], ['❄️', '눈 나라: 눈, 얼음, 가문비나무, 에메랄드'],
   ['🏜️', '사막: 모래, 사암, 선인장, 붉은 흙벽'], ['🐠', '바다: 산호, 바다돌, 바다 등불'],
-  ['🌙', '밤에는 좀비가 나와요! 집 안에 숨어요'], ['🗡️', '나무 검을 들면 좀비를 한 번에 물리쳐요'],
+  ['🌙', '밤에는 좀비가 나와요! 집 안에 숨어요'], ['🗡️', '나무 검으로 좀비를 4번 치면 물리쳐요 (맨손은 8번)'],
   ['🏹', '활을 들고 화면을 누르면 화살을 쏴요'], ['🔫', '터렛을 놓으면 좀비를 자동으로 쏴요'],
   ['🔥', '불빛 근처에는 좀비가 안 나와요'], ['🛏️', '침대를 누르면 잠자고 아침이 돼요'],
   ['🌊', '물속에 오래 있으면 숨(🫧)이 줄고 하트가 깎여요'], ['🐑', '양을 누르면 양털을 얻어요'],
@@ -1231,7 +1250,7 @@ function releaseAnimal(hit, item) {
 }
 function tapMob(m, tool) {
   const c = m.center();
-  if (m.type === 'zombie') { damageZombie(m, tool === 'sword' ? 3 : 1, m.pos.x - player.pos.x, m.pos.z - player.pos.z); return; }
+  if (m.type === 'zombie') { damageZombie(m, tool === 'sword' ? 1 : .5, m.pos.x - player.pos.x, m.pos.z - player.pos.z); return; }
   if (m.M.sea) { // catch it into the bag
     burst(c.x, c.y, c.z, 0x9ad8ff, 14, 2, .12, 3); poof(m, 0xffffff); m.remove();
     addItem(ANIMAL_ID[m.type]); sfx.pop(); sfx.splash();
@@ -1316,7 +1335,7 @@ function useBed(h) {
   if (!isNight()) { toast('여기가 우리 집! 🏠 밤에 누르면 잘 수 있어요', 2200); sfx.pop(); return; }
   const s = $('sleep'); s.classList.remove('hidden'); requestAnimationFrame(() => s.classList.add('show')); paused = true;
   setTimeout(() => {
-    time = 0.0; mobs.filter(m => m.type === 'zombie').forEach(m => m.remove()); player.hp = 10;
+    time = 0.0; mobs.filter(m => m.type === 'zombie').forEach(m => m.remove()); player.hp = 10; regenZones();
     s.classList.remove('show'); setTimeout(() => { s.classList.add('hidden'); paused = anyModal(); }, 800);
     toast('좋은 아침이에요! ☀️'); sfx.day(); wasNight = false;
   }, 1800);
@@ -1532,7 +1551,7 @@ function updateSky(dt, headWet) {
   clouds.position.x = ((performance.now() / 1000 * 0.8) % 420) - 80;
   const n = isNight();
   if (n && !wasNight) { toast('밤이 됐어요! 좀비 조심! 🧟', 3000); sfx.night(); }
-  if (!n && wasNight) { toast('아침이 밝았어요! ☀️', 2500); sfx.day(); }
+  if (!n && wasNight) { const r = regenZones(); toast(r ? '아침이 밝았어요! ☀️ 산과 사막이 다시 자랐어요 ⛰️🏜️' : '아침이 밝았어요! ☀️', 2800); sfx.day(); }
   wasNight = n;
   $('clock').textContent = n ? '🌙' : (time > 0.52 ? '🌇' : '☀️');
 }
@@ -1808,6 +1827,7 @@ function startGame(fresh) {
     seed = sv ? sv.seed : (Math.random() * 1e9) | 0;
     edits = new Map(); mmReady = false;
     generate(seed);
+    baseWorld = world.slice(); // the untouched world, used to regrow mountain and desert every morning
     scanLights();
     if (sv) for (let i = 0; i < sv.edits.length; i += 2) {
       const k = sv.edits[i], v = sv.edits[i + 1], x = k % W, z = ((k / W) | 0) % D, y = (k / (W * D)) | 0;
@@ -1887,7 +1907,7 @@ requestAnimationFrame(frame);
 // debug handle for testing in a browser console
 window.HC = { get player() { return player; }, get mobs() { return mobs; }, setTime: (t) => { time = t; }, noGrace: () => { zombieGrace = 0; zombieTimer = 0; },
   setBlock, get, lightTnt, B, BL, get inv() { return inv; }, get slots() { return slots; }, get turrets() { return turrets; }, zoneAt: (x, z) => zoneMap[z * W + x], addItem,
-  get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
+  get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, regenZones, get edits() { return edits; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
   look: (x, y, z) => { const e = player.pos.y + 1.55, dx = x - player.pos.x, dy = y - e, dz = z - player.pos.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
   selectItem: (id) => { if (!slots.includes(id)) slots[selSlot] = id; selSlot = slots.indexOf(id); renderHotbar(); } };
 })();
