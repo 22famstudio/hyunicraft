@@ -604,7 +604,15 @@ const MOB = {
     bx(0, 1.0, .7, .5, .45, .32, 0xf5f5f5), bx(0, .88, .88, .42, .2, .06, 0xf2b8b8), bx(-.2, 1.27, .7, .06, .14, .06, 0xeeeecc), bx(.2, 1.27, .7, .06, .14, .06, 0xeeeecc), ...eyes(1.08, .865, .14)] },
   rabbit: { name: '토끼', w: .2, h: .6, speed: 1.8, land: true, zones: [3, 4], count: 8, parts: [bx(0, .2, 0, .28, .25, .4, 0xd8c0a0), bx(0, .38, .2, .22, .2, .2, 0xd8c0a0), bx(-.05, .56, .18, .06, .2, .05, 0xd8c0a0), bx(.05, .56, .18, .06, .2, .05, 0xd8c0a0), bx(0, .25, -.22, .1, .1, .06, 0xffffff), ...eyes(.42, .305, .07), bx(0, .36, .305, .05, .04, .01, 0xff8aa0)] },
   penguin: { name: '펭귄', w: .22, h: .9, speed: .9, land: true, zones: [2], count: 10, parts: [bx(0, .38, 0, .4, .6, .35, 0x222222), bx(0, .36, .16, .3, .48, .06, 0xfafafa), bx(0, .76, 0, .3, .26, .3, 0x222222), bx(0, .73, .18, .08, .05, .1, 0xffa020), bx(-.1, .03, .08, .1, .05, .16, 0xffa020), bx(.1, .03, .08, .1, .05, .16, 0xffa020), bx(-.23, .42, 0, .05, .3, .15, 0x222222), bx(.23, .42, 0, .05, .3, .15, 0x222222), ...eyes(.8, .155, .07, 0xffffff)] },
-  zombie: { name: '좀비', w: .3, h: 1.85, speed: 1.7, land: true, hp: 4, parts: [bx(-.13, .36, 0, .24, .72, .26, 0x3b4fa0), bx(.13, .36, 0, .24, .72, .26, 0x3b4fa0), bx(0, 1.07, 0, .6, .7, .32, 0x2aa79b),
+  creep: { name: '크립펑펑이', w: .3, h: 1.6, speed: 1.6, land: true, hostile: true, hp: 4, parts: [
+    bx(-.13, .19, .02, .18, .38, .24, 0x3e9a44), bx(.13, .19, .02, .18, .38, .24, 0x3e9a44), bx(-.13, .03, .08, .2, .06, .32, 0x2f7a35), bx(.13, .03, .08, .2, .06, .32, 0x2f7a35),
+    bx(0, .78, 0, .5, .8, .4, 0x4caf50), bx(-.12, .9, .205, .14, .12, .01, 0x3e9a44), bx(.14, .62, .205, .12, .14, .01, 0x3e9a44), bx(.251, .8, -.05, .01, .16, .14, 0x3e9a44),
+    bx(0, 1.43, 0, .58, .5, .52, 0x5cc060),
+    bx(-.13, 1.5, .262, .14, .14, .01, 0xffffff), bx(.13, 1.5, .262, .14, .14, .01, 0xffffff), bx(-.11, 1.49, .268, .07, .08, .01, 0x1a1a1a), bx(.15, 1.49, .268, .07, .08, .01, 0x1a1a1a),
+    bx(0, 1.31, .262, .12, .11, .01, 0x5a2030), bx(0, 1.31, .266, .06, .05, .01, 0xff8aa0),
+    bx(-.22, 1.36, .262, .07, .04, .01, 0xffa0b8), bx(.22, 1.36, .262, .07, .04, .01, 0xffa0b8),
+    bx(0, 1.74, 0, .06, .14, .06, 0x6a4a2a), bx(0, 1.84, 0, .09, .07, .09, 0xffd040)] },
+  zombie: { name: '좀비', w: .3, h: 1.85, speed: 1.7, land: true, hostile: true, hp: 4, parts: [bx(-.13, .36, 0, .24, .72, .26, 0x3b4fa0), bx(.13, .36, 0, .24, .72, .26, 0x3b4fa0), bx(0, 1.07, 0, .6, .7, .32, 0x2aa79b),
     bx(-.4, 1.27, .26, .2, .2, .66, 0x6abf5a), bx(.4, 1.27, .26, .2, .2, .66, 0x6abf5a), bx(0, 1.62, 0, .5, .5, .5, 0x6abf5a), ...eyes(1.67, .255, .12, 0x111111), bx(0, 1.5, .255, .22, .05, .02, 0x2e5a2a)] },
   clownfish: { name: '흰동가리', w: .2, h: .3, speed: 1.4, sea: true, count: 8, parts: [bx(0, 0, 0, .14, .26, .42, 0xff7a1a), bx(0, 0, .08, .15, .27, .06, 0xffffff), bx(0, 0, -.1, .15, .27, .05, 0xffffff), bx(0, 0, -.27, .04, .22, .12, 0xff7a1a), ...seaEyes(.05, .15, .075)] },
   bluetang: { name: '블루탱', w: .2, h: .34, speed: 1.6, sea: true, count: 8, parts: [bx(0, 0, 0, .12, .32, .48, 0x2a5ae0), bx(0, .06, 0, .125, .06, .36, 0x111a40), bx(0, 0, -.3, .04, .26, .14, 0xffd020), ...seaEyes(.06, .17, .065)] },
@@ -637,8 +645,8 @@ class Mob {
     this.pos = new V3(x, y, z); this.vel = new V3(); this.yaw = rand() * Math.PI * 2;
     this.w = M.w; this.h = M.h; this.hp = M.hp || 1; this.timer = rand() * 3; this.walking = false; this.hurtT = 0;
     this.onGround = false; this.inWater = false; this.hop = 0; this.attackT = 0; this.sheared = 0; this.burn = 0;
-    this.mat = type === 'zombie' ? matMob.clone() : matMob;
-    if (type === 'zombie') tinted.push(this.mat);
+    this.mat = M.hostile ? matMob.clone() : matMob;
+    if (M.hostile) tinted.push(this.mat);
     this.mesh = new THREE.Group(); this.mesh.add(new THREE.Mesh(mobGeo(type), this.mat));
     if (M.extra) { if (!geoCache[type + 'x']) geoCache[type + 'x'] = geoFrom(M.extra); this.wool = new THREE.Mesh(geoCache[type + 'x'], matMob); this.mesh.add(this.wool); }
     this.target = null;
@@ -650,14 +658,29 @@ class Mob {
   update(dt, t) {
     const M = this.M;
     const far = Math.abs(this.pos.x - player.pos.x) > 70 || Math.abs(this.pos.z - player.pos.z) > 70;
-    this.mesh.visible = !far; if (far && this.type !== 'zombie') return;
+    this.mesh.visible = !far; if (far && !M.hostile) return;
     if (this.hurtT > 0) { this.hurtT -= dt; this.mat.color.setRGB(1, .3, .3); }
     if (M.sea) return this.updateSea(dt, t);
     let speed = 0;
-    if (this.type === 'zombie') {
+    if (M.hostile) {
       const dx = player.pos.x - this.pos.x, dz = player.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
-      if (!isNight()) { this.burn += dt; if (this.burn > 1 + (this.id || 0)) { poof(this, 0xffa040); this.remove(); return; } }
-      if (!player.dead && dist < 28) {
+      if (!isNight() && !(this.fuse > 0)) { this.burn += dt; if (this.burn > 1 + (this.id || 0)) { poof(this, 0xffa040); this.remove(); return; } }
+      if (this.type === 'creep') {
+        if (this.fuse > 0) { // lit: stand still, blink, then boom after 2 seconds
+          this.fuse -= dt;
+          const on = Math.sin(this.fuse * (this.fuse < .7 ? 40 : 18)) > 0;
+          this.mat.color.setScalar(on ? 2.2 : 1); this.mesh.scale.setScalar(1 + (2 - this.fuse) * .08);
+          if (rand() < dt * 10) { sfx.fuse(); burst(this.pos.x, this.pos.y + 1.85, this.pos.z, 0xffd040, 1, .5, .07, 2, 3, .4); }
+          if (dist > 6) { this.fuse = 0; this.mesh.scale.setScalar(1); } // you ran away in time
+          else if (this.fuse <= 0) { creepBoom(this); return; }
+        } else if (!player.dead && dist < 28) {
+          this.yaw = Math.atan2(dx, dz); speed = dist > 1.8 ? M.speed : 0;
+          if (dist < 2.4 && Math.abs(player.pos.y - this.pos.y) < 2) {
+            this.fuse = 2; speed = 0; toast('크립펑펑이가 펑 하려고 해요! 얼른 도망가요! 💥', 1800); tone(900, .4, 'square', .06, 300);
+          }
+        } else { this.wander(dt); speed = this.walking ? M.speed * .6 : 0; }
+        if (this.fuse > 0) speed = 0;
+      } else if (!player.dead && dist < 28) {
         this.yaw = Math.atan2(dx, dz); speed = dist > 1.1 ? M.speed : 0;
         this.attackT -= dt;
         if (dist < 1.3 && Math.abs(player.pos.y - this.pos.y) < 1.6 && this.attackT <= 0) {
@@ -882,14 +905,14 @@ function updateZombieSpawns(dt) {
   if (zombieGrace > 0) { zombieGrace -= dt; return; }
   zombieTimer -= dt; if (zombieTimer > 0) return;
   zombieTimer = 7;
-  if (mobs.filter(m => m.type === 'zombie').length >= 4) return;
+  if (mobs.filter(m => m.M.hostile).length >= 5) return;
   for (let i = 0; i < 12; i++) {
     const a = rand() * Math.PI * 2, r = 14 + rand() * 10;
     const x = Math.floor(player.pos.x + Math.cos(a) * r), z = Math.floor(player.pos.z + Math.sin(a) * r);
     if (x < 2 || z < 2 || x >= W - 2 || z >= D - 2) continue;
     const y = groundY(x, z);
     if (y <= SEA || isSolid(get(x, y + 1, z)) || isSolid(get(x, y + 2, z)) || nearLight(x, y, z, -1)) continue;
-    const m = new Mob('zombie', x + .5, y + 1, z + .5); m.id = rand() * 6; burst(x + .5, y + 1.2, z + .5, 0x6abf5a, 10, 1, .2, 2, 3);
+    const m = new Mob(rand() < .35 ? 'creep' : 'zombie', x + .5, y + 1, z + .5); m.id = rand() * 6; burst(x + .5, y + 1.2, z + .5, 0x6abf5a, 10, 1, .2, 2, 3);
     return;
   }
 }
@@ -898,7 +921,18 @@ function damageZombie(m, dmg, fx, fz) {
   const l = Math.hypot(fx, fz) || 1;
   m.vel.x = fx / l * 9; m.vel.z = fz / l * 9; m.vel.y = 5;
   const c = m.center(); burst(c.x, c.y, c.z, 0xff4040, 6, 2, .12, 2);
-  if (m.hp <= 0) { poof(m, 0x6abf5a); m.remove(); toast('좀비를 물리쳤어요! ⭐', 1500); sfx.pop(); }
+  if (m.hp <= 0) { poof(m, 0x6abf5a); m.remove(); toast(m.M.name + '를 물리쳤어요! ⭐', 1500); sfx.pop(); }
+}
+function creepBoom(m) {
+  const c = m.center(); m.remove();
+  burst(c.x, c.y, c.z, 0xffa030, 40, 7, .35, 6, 8, 1); burst(c.x, c.y, c.z, 0x4caf50, 20, 5, .3, 5, 6, 1); burst(c.x, c.y, c.z, 0x666666, 24, 4, .45, 4, 2, 1.4);
+  sfx.boom();
+  const pd = player.pos.distanceTo(c);
+  shake = Math.max(shake, pd < 20 ? .5 * (1 - pd / 20) + .1 : 0);
+  if (pd < 4.5 && !player.dead) {
+    player.invul = 0; hurtPlayer(3);
+    const k = player.pos.clone().sub(c).setY(0).normalize().multiplyScalar(10); player.vel.x += k.x; player.vel.z += k.z; player.vel.y = 7;
+  }
 }
 
 // ================================================================ PROJECTILES + TURRETS
@@ -918,7 +952,7 @@ function updateProjectiles(dt) {
       for (let s = 0; s < 4 && !dead; s++) {
         p.vel.y -= p.g * dt / 4; p.pos.addScaledVector(p.vel, dt / 4);
         for (const m of mobs) {
-          if (m.type !== 'zombie') continue;
+          if (!m.M.hostile) continue;
           if (Math.abs(p.pos.x - m.pos.x) < m.w + .25 && Math.abs(p.pos.z - m.pos.z) < m.w + .25 && p.pos.y > m.pos.y - .1 && p.pos.y < m.pos.y + m.h + .1) {
             damageZombie(m, p.dmg, p.vel.x, p.vel.z); dead = true; break;
           }
@@ -947,7 +981,7 @@ function updateTurrets(dt) {
   for (const t of turrets.values()) {
     t.cd -= dt; let best = null, bd = 16;
     const hp = t.head.position;
-    for (const m of mobs) { if (m.type !== 'zombie') continue; const d = m.center().distanceTo(hp); if (d < bd) { bd = d; best = m; } }
+    for (const m of mobs) { if (!m.M.hostile) continue; const d = m.center().distanceTo(hp); if (d < bd) { bd = d; best = m; } }
     if (best) {
       const c = best.center(); const dir = c.clone().sub(hp);
       const want = Math.atan2(dir.x, dir.z); let dy = want - t.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); t.yaw += dy * Math.min(1, dt * 8);
@@ -1102,7 +1136,7 @@ const HELP = [
   ['⛰️', '산: 철, 금, 보석, 루비, 색깔 바위'], ['🌳', '숲: 참나무, 자작나무, 벚나무, 버섯'],
   ['🌼', '초원: 꽃, 풀, 호박, 수박, 건초'], ['❄️', '눈 나라: 눈, 얼음, 가문비나무, 에메랄드'],
   ['🏜️', '사막: 모래, 사암, 선인장, 붉은 흙벽'], ['🐠', '바다: 산호, 바다돌, 바다 등불'],
-  ['🌙', '밤에는 좀비가 나와요! 집 안에 숨어요'], ['🗡️', '나무 검으로 좀비를 4번 치면 물리쳐요 (맨손은 8번)'],
+  ['🌙', '밤에는 좀비가 나와요! 집 안에 숨어요'], ['🗡️', '나무 검으로 좀비를 4번 치면 물리쳐요 (맨손은 8번)'], ['💥', '크립펑펑이는 가까이 오면 깜빡이다 2초 뒤 펑! 얼른 멀리 도망가요 (블록은 안 부서져요)'],
   ['🏹', '활을 들고 화면을 누르면 화살을 쏴요'], ['🔫', '터렛을 놓으면 좀비를 자동으로 쏴요'],
   ['🔥', '불빛 근처에는 좀비가 안 나와요'], ['🛏️', '침대를 누르면 잠자고 아침이 돼요'],
   ['🌊', '물속에 오래 있으면 숨(🫧)이 줄고 하트가 깎여요'], ['🐑', '양을 누르면 양털을 얻어요'],
@@ -1250,7 +1284,7 @@ function releaseAnimal(hit, item) {
 }
 function tapMob(m, tool) {
   const c = m.center();
-  if (m.type === 'zombie') { damageZombie(m, tool === 'sword' ? 1 : .5, m.pos.x - player.pos.x, m.pos.z - player.pos.z); return; }
+  if (m.M.hostile) { damageZombie(m, tool === 'sword' ? 1 : .5, m.pos.x - player.pos.x, m.pos.z - player.pos.z); return; }
   if (m.M.sea) { // catch it into the bag
     burst(c.x, c.y, c.z, 0x9ad8ff, 14, 2, .12, 3); poof(m, 0xffffff); m.remove();
     addItem(ANIMAL_ID[m.type]); sfx.pop(); sfx.splash();
@@ -1335,7 +1369,7 @@ function useBed(h) {
   if (!isNight()) { toast('여기가 우리 집! 🏠 밤에 누르면 잘 수 있어요', 2200); sfx.pop(); return; }
   const s = $('sleep'); s.classList.remove('hidden'); requestAnimationFrame(() => s.classList.add('show')); paused = true;
   setTimeout(() => {
-    time = 0.0; mobs.filter(m => m.type === 'zombie').forEach(m => m.remove()); player.hp = 10; regenZones();
+    time = 0.0; mobs.filter(m => m.M.hostile).forEach(m => m.remove()); player.hp = 10; regenZones();
     s.classList.remove('show'); setTimeout(() => { s.classList.add('hidden'); paused = anyModal(); }, 800);
     toast('좋은 아침이에요! ☀️'); sfx.day(); wasNight = false;
   }, 1800);
@@ -1384,7 +1418,7 @@ function explode(cx, cy, cz) {
   if (pd < 4.5) { hurtPlayer(2); const k = player.pos.clone().sub(c).normalize().multiplyScalar(10); player.vel.x += k.x; player.vel.z += k.z; player.vel.y = 7; }
   for (const m of mobs.slice()) {
     const d = m.center().distanceTo(c); if (d > 5) continue;
-    if (m.type === 'zombie') { poof(m, 0x6abf5a); m.remove(); }
+    if (m.M.hostile) { poof(m, 0x6abf5a); m.remove(); }
     else if (!m.M.sea) { const k = m.pos.clone().sub(c).normalize().multiplyScalar(6); m.vel.x = k.x; m.vel.z = k.z; m.vel.y = 7; }
   }
 }
@@ -1402,7 +1436,7 @@ function die() {
 }
 $('btnRespawn').addEventListener('click', () => {
   $('dead').classList.add('hidden');
-  mobs.filter(m => m.type === 'zombie').forEach(m => m.remove());
+  mobs.filter(m => m.M.hostile).forEach(m => m.remove());
   player.pos.copy(spawn); player.vel.set(0, 0, 0); player.hp = 10; player.air = 10; player.dead = false; zombieGrace = 25;
   sfx.day();
 });
@@ -1550,7 +1584,7 @@ function updateSky(dt, headWet) {
   stars.position.copy(cp); stars.material.opacity = clamp((0.85 - l) * 1.6, 0, 1);
   clouds.position.x = ((performance.now() / 1000 * 0.8) % 420) - 80;
   const n = isNight();
-  if (n && !wasNight) { toast('밤이 됐어요! 좀비 조심! 🧟', 3000); sfx.night(); }
+  if (n && !wasNight) { toast('밤이 됐어요! 좀비와 크립펑펑이 조심! 🧟💥', 3000); sfx.night(); }
   if (!n && wasNight) { const r = regenZones(); toast(r ? '아침이 밝았어요! ☀️ 산과 사막이 다시 자랐어요 ⛰️🏜️' : '아침이 밝았어요! ☀️', 2800); sfx.day(); }
   wasNight = n;
   $('clock').textContent = n ? '🌙' : (time > 0.52 ? '🌇' : '☀️');
@@ -1611,12 +1645,12 @@ function drawMinimap() {
   if (big) {
     ctx.font = `bold ${Math.round(cw / 26)}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.fillStyle = '#fff';
     ZONE_NAMES.forEach((n, i) => { const [x, z] = ZONE_CENTERS[i]; ctx.strokeText(n, x * sc, z * sc); ctx.fillText(n, x * sc, z * sc); });
-    for (const m of mobs) { if (m.type === 'zombie') continue; ctx.fillStyle = m.M.sea ? '#bff' : '#fff'; ctx.fillRect(m.pos.x * sc - 1.5, m.pos.z * sc - 1.5, 3, 3); }
+    for (const m of mobs) { if (m.M.hostile) continue; ctx.fillStyle = m.M.sea ? '#bff' : '#fff'; ctx.fillRect(m.pos.x * sc - 1.5, m.pos.z * sc - 1.5, 3, 3); }
     ctx.fillStyle = '#ffd84a'; for (const t of turrets.values()) ctx.fillRect(t.x * sc - 3, t.z * sc - 3, 6, 6);
     ctx.fillStyle = '#ff6ab0'; ctx.fillRect(spawn.x * sc - 4, spawn.z * sc - 4, 8, 8);
   }
   ctx.fillStyle = '#ff2a2a';
-  for (const m of mobs) if (m.type === 'zombie') { ctx.beginPath(); ctx.arc(m.pos.x * sc, m.pos.z * sc, Math.max(2.5, cw / 90), 0, 7); ctx.fill(); }
+  for (const m of mobs) if (m.M.hostile) { ctx.fillStyle = m.type === 'creep' ? '#7dff6a' : '#ff2a2a'; ctx.beginPath(); ctx.arc(m.pos.x * sc, m.pos.z * sc, Math.max(2.5, cw / 90), 0, 7); ctx.fill(); }
   const px = player.pos.x * sc, pz = player.pos.z * sc, a = Math.atan2(-Math.cos(yaw), -Math.sin(yaw)), s = Math.max(6, cw / 30);
   ctx.save(); ctx.translate(px, pz); ctx.rotate(a);
   ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, s * .65); ctx.lineTo(-s * .35, 0); ctx.lineTo(-s * .7, -s * .65); ctx.closePath();
