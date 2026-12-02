@@ -258,7 +258,7 @@ const ANIMALS = [
   ['clownfish', '흰동가리'], ['bluetang', '블루탱'], ['butterflyfish', '나비고기'], ['anchovy', '멸치'], ['cutlassfish', '갈치'],
   ['marlin', '청새치'], ['greatwhite', '백상아리'], ['hammerhead', '귀상어'], ['whaleshark', '고래상어'], ['dolphin', '돌고래'],
   ['turtle', '거북이'], ['octopus', '문어'], ['squid', '오징어'], ['jellyfish', '해파리'], ['puffer', '복어'],
-  ['manta', '쥐가오리'], ['seahorse', '해마'], ['crab', '꽃게']];
+  ['manta', '쥐가오리'], ['seahorse', '해마'], ['crab', '꽃게'], ['bloop', '블룹']];
 const ANIMAL_ID = {};
 ANIMALS.forEach(([k, n], i) => { const id = 300 + i; def(id, 'a_' + k, n, { shape: 'item', solid: false, animal: k, boxes: [] }); ANIMAL_ID[k] = id; });
 

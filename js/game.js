@@ -570,6 +570,30 @@ function bx(cx, cy, cz, w, h, d, col) { return [cx - w / 2, cy - h / 2, cz - d /
 function eyes(y, z, sep, col = 0x1b1b1b) { return [bx(-sep, y, z, .08, .09, .02, col), bx(sep, y, z, .08, .09, .02, col)]; }
 function geoFrom(list) { const mb = new MB(); for (const p of list) mb.box(p[0], p[1], p[2], p[3], p[4], p[5], p[6], T.smooth); return mb.geometry(); }
 const legs4 = (x, z, w, h, col) => [bx(-x, h / 2, -z, w, h, w, col), bx(x, h / 2, -z, w, h, w, col), bx(-x, h / 2, z, w, h, w, col), bx(x, h / 2, z, w, h, w, col)];
+// sea monster base models: original blocky designs, about as long as a great white (2.4). The giants scale them 21-28x.
+function rowX(from, to, step, f) { const o = []; for (let x = from; x <= to + 1e-6; x += step) o.push(f(+x.toFixed(3))); return o; }
+const MONSTER_PARTS = {
+  toothshark: [
+    bx(0, 0, .1, .5, .42, 1.6, 0x55565a), bx(0, -.02, 1.0, .46, .38, .4, 0x55565a), bx(0, -.03, 1.205, .36, .2, .01, 0x2a0808),
+    bx(0, .075, 1.207, .4, .02, .01, 0xa02020), bx(0, -.135, 1.207, .4, .02, .01, 0xa02020),
+    ...rowX(-.15, .15, .06, x => bx(x, .05, 1.212, .03, .04, .01, 0xf0e0d0)), ...rowX(-.15, .15, .06, x => bx(x, -.11, 1.212, .03, .04, .01, 0xf0e0d0)),
+    bx(0, .02, -.85, .32, .3, .5, 0x4c4d52), bx(0, .04, -1.08, .2, .2, .3, 0x4c4d52), bx(0, .08, -1.2, .04, .5, .18, 0x45464a),
+    bx(0, .3, .15, .05, .2, .4, 0x45464a), bx(-.38, -.2, .45, .3, .04, .28, 0x45464a), bx(.38, -.2, .45, .3, .04, .28, 0x45464a),
+    bx(-.235, .08, .95, .02, .05, .05, 0xdd2222), bx(.235, .08, .95, .02, .05, .05, 0xdd2222)],
+  bloop: [
+    bx(0, 0, 0, .9, .55, 1.4, 0x26305e), bx(0, .05, .95, 1.0, .5, .5, 0x26305e), bx(0, .27, 1.12, 1.04, .12, .18, 0x2c376a),
+    bx(0, -.26, 0, .8, .04, 1.3, 0x3a4680), bx(0, -.08, 1.21, .8, .28, .02, 0x150812),
+    bx(0, .07, 1.215, .84, .03, .02, 0xc05a6a), bx(0, -.23, 1.215, .84, .03, .02, 0xc05a6a),
+    ...rowX(-.36, .36, .06, x => bx(x, .035, 1.222, .025, .05, .01, 0xf2f2f2)), ...rowX(-.36, .36, .06, x => bx(x, -.195, 1.222, .025, .05, .01, 0xf2f2f2)),
+    bx(0, .03, -.95, .7, .42, .5, 0x222b55), bx(0, .06, -1.3, .45, .28, .2, 0x222b55), bx(0, .06, -1.42, .9, .04, .12, 0x1e2650),
+    bx(-.55, -.15, .3, .25, .04, .3, 0x1e2650), bx(.55, -.15, .3, .25, .04, .3, 0x1e2650)],
+  bloopGlow: rowX(-.3, .3, .12, x => bx(x, .18, 1.222, .05, .05, .01, 0xe8f6ff)),
+  spearmonster: [
+    bx(0, 0, -1.0, .16, .14, .4, 0x5c5c62), bx(0, 0, -.6, .22, .2, .4, 0x5c5c62), bx(0, 0, -.2, .28, .26, .4, 0x606066), bx(0, 0, .2, .32, .3, .4, 0x606066), bx(0, 0, .6, .34, .32, .4, 0x66666c),
+    bx(0, .02, .95, .36, .34, .3, 0x5a5a60), bx(0, .32, 1.0, .12, .3, .25, 0x4a4a50), bx(0, -.15, 1.15, .2, .12, .2, 0x4a4a50),
+    bx(0, -.7, .85, .16, 1.1, .16, 0x48484e), bx(0, -1.28, .85, .36, .06, .36, 0x404046), bx(0, 0, -1.25, .04, .3, .1, 0x4a4a50),
+    bx(-.181, .1, 1.0, .01, .05, .05, 0xffd020), bx(.181, .1, 1.0, .01, .05, .05, 0xffd020)],
+};
 const MOB = {
   pig: { name: '돼지', w: .35, h: .85, speed: 1.3, land: true, zones: [1, 3], count: 8, parts: [...legs4(.2, .28, .16, .3, 0xe8909f), bx(0, .52, 0, .6, .45, .9, 0xf4a6b8), bx(0, .64, .56, .5, .44, .38, 0xf4a6b8), bx(0, .57, .78, .26, .18, .08, 0xe57f96), ...eyes(.74, .755, .13)] },
   sheep: { name: '양', w: .38, h: 1, speed: 1.1, land: true, zones: [3, 0], count: 12, parts: [...legs4(.2, .3, .16, .38, 0x7d7d7d), bx(0, .66, 0, .56, .42, .86, 0xe9d8c4), bx(0, .86, .55, .36, .36, .34, 0x7d7d7d), ...eyes(.92, .725, .1, 0xffffff)],
@@ -600,6 +624,7 @@ const MOB = {
   puffer: { name: '복어', w: .25, h: .4, speed: .9, sea: true, count: 4, parts: [bx(0, 0, 0, .4, .4, .45, 0xffe080), bx(0, -.1, 0, .38, .2, .4, 0xffffff), bx(0, .22, 0, .06, .06, .06, 0xc8a040), bx(.22, 0, 0, .06, .06, .06, 0xc8a040), bx(-.22, 0, 0, .06, .06, .06, 0xc8a040), bx(0, .12, -.24, .06, .06, .06, 0xc8a040), bx(0, 0, -.3, .04, .18, .12, 0xffd060), ...seaEyes(.08, .23, .1)] },
   manta: { name: '쥐가오리', w: .7, h: .3, speed: 1.5, sea: true, count: 2, depth: 5, parts: [bx(0, 0, 0, 1.6, .15, .9, 0x2a2a35), bx(0, -.08, 0, 1.4, .02, .8, 0xf0f0f0), bx(-.2, 0, .5, .12, .1, .2, 0x2a2a35), bx(.2, 0, .5, .12, .1, .2, 0x2a2a35), bx(0, 0, -.8, .04, .04, .8, 0x2a2a35), bx(-.12, .08, .3, .04, .04, .02, 0xffffff), bx(.12, .08, .3, .04, .04, .02, 0xffffff)] },
   seahorse: { name: '해마', w: .12, h: .5, speed: .6, sea: true, count: 4, parts: [bx(0, 0, 0, .12, .4, .15, 0xffb030), bx(0, .25, .08, .12, .12, .2, 0xffb030), bx(0, .25, .22, .05, .05, .1, 0xffb030), bx(0, -.28, -.05, .08, .18, .08, 0xff9a20), bx(0, .05, -.1, .03, .2, .06, 0xffd060), ...seaEyes(.28, .12, .065)] },
+  bloop: { name: '블룹', w: .5, h: .6, speed: .8, sea: true, count: 0, parts: [...MONSTER_PARTS.bloop, ...MONSTER_PARTS.bloopGlow] },
   crab: { name: '꽃게', w: .3, h: .3, speed: .6, sea: true, count: 6, floor: true, parts: [bx(0, 0, 0, .5, .18, .35, 0xe0402a), bx(-.32, .02, .25, .15, .12, .15, 0xe0402a), bx(.32, .02, .25, .15, .12, .15, 0xe0402a), bx(-.3, -.08, 0, .2, .04, .3, 0xc83020), bx(.3, -.08, 0, .2, .04, .3, 0xc83020), bx(-.08, .14, .15, .04, .1, .04, 0x111111), bx(.08, .14, .15, .04, .1, .04, 0x111111)] },
 };
 function seaEyes(y, z, x) { return [bx(-x, y, z, .02, .05, .05, 0x111111), bx(x, y, z, .02, .05, .05, 0x111111)]; }
@@ -733,6 +758,101 @@ function updateSeaRespawn(dt) {
     if (have < M.count * .6) { spawnSea(k, true); return; }
   }
 }
+// ================================================================ SEA MONSTERS (giant, only to watch from the shore)
+// They swim just outside the island. Swim near them and they come to bite (3-4 hearts). Only Bloop can be caught, 1 in 50.
+const matMonster = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true }); tinted.push(matMonster);
+const matGlowSpots = new THREE.MeshBasicMaterial({ vertexColors: true }); // never dimmed: glows at night
+function geoTiled(list, tile) { const mb = new MB(); for (const p of list) mb.box(p[0], p[1], p[2], p[3], p[4], p[5], p[6], tile); return mb.geometry(); }
+const MONSTERS = [
+  { type: 'toothshark', name: '그림자 이빨상어', scale: 21, tile: T.gravel, side: 'south', phase: 0, radius: .25 },
+  { type: 'spearmonster', name: '창턱 괴물', scale: 25, tile: T.logside, side: 'south', phase: Math.PI, radius: .2 },
+  { type: 'bloop', name: '블룹', scale: 28, tile: T.gravel, side: 'east', phase: 0, radius: .48, catchable: true },
+];
+const PATROL = { east: { cx: W + 30, cz: 128, rx: 12, rz: 75 }, south: { cx: 190, cz: D + 30, rx: 70, rz: 12 } };
+const monsters = [];
+const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); }; // 이/가, 은/는
+function initMonsters() {
+  for (const m of monsters) scene.remove(m.mesh);
+  monsters.length = 0;
+  for (const def of MONSTERS) addMonster(def);
+}
+function addMonster(def) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(geoTiled(MONSTER_PARTS[def.type], def.tile), matMonster));
+  if (def.type === 'bloop') g.add(new THREE.Mesh(geoTiled(MONSTER_PARTS.bloopGlow, T.smooth), matGlowSpots));
+  g.scale.setScalar(def.scale); scene.add(g);
+  const P = PATROL[def.side], th = def.phase + rand();
+  const m = { def, mesh: g, th, yaw: 0, head: new V3(P.cx + Math.cos(th) * P.rx, SEA, P.cz + Math.sin(th) * P.rz), hunting: false, biteT: 0, tapT: 0, half: 1.2 * def.scale, gone: 0 };
+  m.yaw = Math.atan2(-Math.sin(th) * P.rx, Math.cos(th) * P.rz); // swim along the patrol loop
+  monsters.push(m); placeMonster(m, 0); return m;
+}
+function placeMonster(m, t) {
+  const f = new V3(Math.sin(m.yaw), 0, Math.cos(m.yaw));
+  const y = m.hunting ? SEA - 1.5 : SEA - 2.5 + Math.sin(t * .2 + m.def.phase) * 3;
+  m.mesh.position.set(m.head.x - f.x * m.half, y, m.head.z - f.z * m.half);
+  m.mesh.rotation.y = m.yaw;
+}
+function clampHead(m) {
+  if (m.def.side === 'east') { m.head.x = Math.max(m.head.x, W - 10); m.head.z = clamp(m.head.z, 20, D - 20); }
+  else { m.head.z = Math.max(m.head.z, D - 10); m.head.x = clamp(m.head.x, 120, W + 40); }
+}
+const _seg = new V3();
+function distToMonster(m, p) { // distance from point p to the monster's body line
+  const f = new V3(Math.sin(m.yaw), 0, Math.cos(m.yaw)), tail = m.head.clone().addScaledVector(f, -2 * m.half);
+  const ab = m.head.clone().sub(tail), t = clamp(_seg.copy(p).sub(tail).dot(ab) / ab.lengthSq(), 0, 1);
+  return _seg.copy(tail).addScaledVector(ab, t).setY(m.mesh.position.y).distanceTo(p);
+}
+function updateMonsters(dt, t) {
+  for (const m of monsters) {
+    if (m.gone > 0) { m.gone -= dt; if (m.gone <= 0) { m.mesh.visible = true; } else continue; }
+    const P = PATROL[m.def.side], pp = player.pos;
+    const near = m.def.side === 'east' ? pp.x > W - 35 : pp.z > D - 35;
+    const wet = player.inWater || pp.y < SEA + 1.5;
+    const dHead = Math.hypot(pp.x - m.head.x, pp.z - m.head.z);
+    const wasHunting = m.hunting;
+    m.hunting = !player.dead && near && wet && dHead < 90;
+    if (m.hunting && !wasHunting) { toast('⚠️ 거대한 ' + josa(m.def.name, '이', '가') + ' 다가와요! 땅으로 도망가요!', 2500); tone(55, 1.4, 'sawtooth', .12, 40); shake = Math.max(shake, .15); }
+    let tx, tz;
+    if (m.hunting) { tx = pp.x; tz = pp.z; }
+    else { m.th += dt * 5 / ((P.rx + P.rz) / 2); tx = P.cx + Math.cos(m.th + .35) * P.rx; tz = P.cz + Math.sin(m.th + .35) * P.rz; }
+    const want = Math.atan2(tx - m.head.x, tz - m.head.z); let dy = want - m.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    m.yaw += clamp(dy, -1, 1) * dt * (m.hunting ? 1.4 : .7);
+    const sp = m.hunting ? 9 : 5;
+    m.head.x += Math.sin(m.yaw) * sp * dt; m.head.z += Math.cos(m.yaw) * sp * dt;
+    clampHead(m); placeMonster(m, t);
+    m.biteT -= dt; m.tapT -= dt;
+    if (!player.dead && m.biteT <= 0) {
+      const pc = new V3(pp.x, pp.y + .8, pp.z);
+      if (distToMonster(m, pc) < m.def.radius * m.def.scale + 2.5) {
+        m.biteT = 4; player.invul = 0; hurtPlayer(rand() < .5 ? 3 : 4); sfx.boom();
+        toast(m.def.name + '에게 물렸어요! 💥 얼른 땅으로!', 2200);
+        const k = new V3(127.5 - pp.x, 0, 127.5 - pp.z).normalize(); player.vel.x = k.x * 12; player.vel.z = k.z * 12; player.vel.y = 7;
+        burst(pc.x, pc.y, pc.z, 0x9ad8ff, 30, 6, .3, 6, 8, 1);
+      }
+    }
+  }
+}
+function monsterHit(ray, maxT) { // nearest giant the ray touches
+  let best = null, bt = maxT;
+  for (const m of monsters) {
+    if (m.gone > 0) continue;
+    const hits = raycaster.intersectObject(m.mesh, true);
+    if (hits.length && hits[0].distance < bt) { bt = hits[0].distance; best = m; }
+  }
+  return best ? { mon: best, t: bt } : null;
+}
+function tapMonster(m) {
+  if (!m.def.catchable) { toast(josa(m.def.name, '은', '는') + ' 너무 커서 잡을 수 없어요! 멀리서 구경해요 👀', 2000); tone(70, .8, 'sawtooth', .08, 50); return; }
+  if (m.tapT > 0) return;
+  m.tapT = .8;
+  if (rand() < 1 / 50) {
+    addItem(ANIMAL_ID.bloop); sfx.craft(); sfx.splash();
+    const c = m.mesh.position; burst(c.x, SEA + 2, c.z, 0xe8f6ff, 60, 10, .6, 10, 6, 1.6);
+    toast('🎉 우와! 블룹을 잡았어요!! 가방 동물 칸을 봐요', 3500);
+    m.mesh.visible = false; m.gone = 180; m.hunting = false;
+  } else { sfx.splash(); toast('블룹이 휙 피했어요! 🐋 (50번에 1번 잡혀요)', 1300); }
+}
+
 let zombieTimer = 0, zombieGrace = 0;
 function nearLight(x, y, z, extra = 0) {
   for (const L of lights.values()) { const r = L[3] + extra; if ((L[0] - x) ** 2 + (L[1] - y) ** 2 + (L[2] - z) ** 2 < r * r) return true; }
@@ -969,6 +1089,8 @@ const HELP = [
   ['🌊', '물속에 오래 있으면 숨(🫧)이 줄고 하트가 깎여요'], ['🐑', '양을 누르면 양털을 얻어요'],
   ['🎣', '바다 동물을 톡! 누르면 잡아서 가방에 넣어요'], ['💧', '캐기 모드로 물을 누르면 물을 퍼 담아요'],
   ['🏞️', '땅을 파고 물을 부어 연못을 만들고, 잡은 물고기를 물에 넣어 줘요'], ['🦈', '상어는 물속에서 물어요! 조심해요'],
+  ['🐋', '사막 바다와 초원 바다에 거대한 바다 괴물이 살아요! 멀리서 구경해요'], ['💥', '괴물 가까이 헤엄치면 하트가 3~4개 깎여요'],
+  ['🎯', '블룹은 톡 누르면 50번에 1번 잡을 수 있어요'],
   ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 멀리 떨어져요! 3초 뒤 펑'],
 ];
 let bookTab = '블록';
@@ -1053,6 +1175,8 @@ function planAt(sx, sy, alt) {
     hitBox.min.set(c.x - hw, c.y - hh, c.z - hw); hitBox.max.set(c.x + hw, c.y + hh, c.z + hw);
     if (raycaster.ray.intersectBox(hitBox, tmp)) { const t = tmp.distanceTo(o); if (t < bt) { bt = t; best = mb; } }
   }
+  const mh = monsterHit(raycaster.ray, 90);
+  if (mh && (!best || mh.t < bt) && (!solidHit || mh.t < solidHit.t) && !(animal && !alt)) return { k: 'monster', mon: mh.mon };
   if (best && !(animal && !alt)) return { k: 'mob', mob: best, tool };
   if (animal && !alt) return { k: 'release', hit, item };
   if (!hit) return { k: 'none', tool };
@@ -1081,6 +1205,7 @@ function act(sx, sy, alt) {
   switch (p.k) {
     case 'bow': doSwing('bow'); sfx.bow(); shoot(p.o.addScaledVector(p.d, .6), p.d, 34, 'arrow'); return;
     case 'mob': doSwing('mine'); sfx.swing(); return tapMob(p.mob, p.tool);
+    case 'monster': doSwing('mine'); return tapMonster(p.mon);
     case 'release': doSwing('place'); return releaseAnimal(p.hit, p.item);
     case 'none': doSwing('mine'); sfx.swing(); return;
     case 'scoop': { // the sea never runs dry, ponds above sea level do
@@ -1700,7 +1825,7 @@ function startGame(fresh) {
     selSlot = sv && sv.selSlot !== undefined ? sv.selSlot : 1;
     inf = sv ? !!sv.inf : false; soundOn = sv ? sv.soundOn !== false : true;
     wasNight = isNight(); zombieGrace = 20;
-    spawnAnimals();
+    spawnAnimals(); initMonsters();
     if (sv && sv.pets) for (const [type, x, y, z] of sv.pets) if (MOB[type]) new Mob(type, x, y, z).pet = true;
     renderHotbar(); setMode('mine'); renderStatus(); lastTimerText = '';
     $('loading').classList.add('hidden'); $('hud').classList.remove('hidden');
@@ -1728,6 +1853,7 @@ function frame(now) {
     for (const m of mobs.slice()) m.update(dt, t);
     updateZombieSpawns(dt);
     updateSeaRespawn(dt);
+    updateMonsters(dt, t);
     updateTnt(dt);
     updateProjectiles(dt);
     updateTurrets(dt);
@@ -1761,7 +1887,7 @@ requestAnimationFrame(frame);
 // debug handle for testing in a browser console
 window.HC = { get player() { return player; }, get mobs() { return mobs; }, setTime: (t) => { time = t; }, noGrace: () => { zombieGrace = 0; zombieTimer = 0; },
   setBlock, get, lightTnt, B, BL, get inv() { return inv; }, get slots() { return slots; }, get turrets() { return turrets; }, zoneAt: (x, z) => zoneMap[z * W + x], addItem,
-  get lights() { return lights; }, get projs() { return projs; }, get P() { return P; }, saveP, MOB, act,
+  get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
   look: (x, y, z) => { const e = player.pos.y + 1.55, dx = x - player.pos.x, dy = y - e, dz = z - player.pos.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
   selectItem: (id) => { if (!slots.includes(id)) slots[selSlot] = id; selSlot = slots.indexOf(id); renderHotbar(); } };
 })();

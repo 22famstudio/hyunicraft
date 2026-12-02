@@ -1,6 +1,6 @@
 /* HyuniCraft offline cache: after the first visit the game runs with no internet.
  * Serves from cache first and refreshes the cache in the background, so a new version shows up on the next launch. */
-const CACHE = 'hyunicraft-v1';
+const CACHE = 'hyunicraft-v2';
 const FILES = ['./', './index.html', './style.css', './js/blocks.js', './js/game.js', './lib/three.min.js',
   './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
