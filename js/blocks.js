@@ -258,7 +258,7 @@ const ANIMALS = [
   ['clownfish', '흰동가리'], ['bluetang', '블루탱'], ['butterflyfish', '나비고기'], ['anchovy', '멸치'], ['cutlassfish', '갈치'],
   ['marlin', '청새치'], ['greatwhite', '백상아리'], ['hammerhead', '귀상어'], ['whaleshark', '고래상어'], ['dolphin', '돌고래'],
   ['turtle', '거북이'], ['octopus', '문어'], ['squid', '오징어'], ['jellyfish', '해파리'], ['puffer', '복어'],
-  ['manta', '쥐가오리'], ['seahorse', '해마'], ['crab', '꽃게'], ['bloop', '블룹']];
+  ['manta', '쥐가오리'], ['seahorse', '해마'], ['crab', '꽃게'], ['bloop', '엘그랜'], ['toothshark', '블룹']];
 const ANIMAL_ID = {};
 ANIMALS.forEach(([k, n], i) => { const id = 300 + i; def(id, 'a_' + k, n, { shape: 'item', solid: false, animal: k, boxes: [] }); ANIMAL_ID[k] = id; });
 
@@ -297,7 +297,7 @@ const RECIPES = [
   R(B.door, 1, [[B.planks, 3]], '놓기 모드에서 누르면 열려요'), R(B.whitedoor, 1, [[B.birchplanks, 2], [B.white, 1]], '놓기 모드에서 누르면 열려요'),
   R(B.pinkdoor, 1, [[B.cherryplanks, 3]], '놓기 모드에서 누르면 열려요'),
   R(B.sword, 1, [[B.planks, 2]], '좀비를 4번 치면 물리쳐요'), R(B.bow, 1, [[B.planks, 2], [B.wool, 1]], '들고 누르면 화살을 쏴요'),
-  R(B.tnt, 1, [[B.sand, 2], [B.coal, 1]], '놓기 모드에서 누르면 펑!'), R(B.turret, 1, [[B.iron, 2], [B.stone, 2]], '좀비가 오면 자동으로 쏴요'),
+  R(B.tnt, 1, [[B.sand, 2], [B.coal, 1]], '놓으면 2초 뒤 펑!'), R(B.turret, 1, [[B.iron, 2], [B.stone, 2]], '좀비가 오면 자동으로 쏴요'),
 ];
 FURN.forEach(id => { const o = BL[id]; RECIPES.push(R(id, o.n || 1, o.rec, o.bed ? '밤에 누르면 아침이 돼요' : o.light ? '주변이 환해져요' : '집을 꾸며요')); });
 RECIPES.forEach(r => { r.cat = catOf(r.out); });

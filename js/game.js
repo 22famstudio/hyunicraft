@@ -633,7 +633,8 @@ const MOB = {
   puffer: { name: '복어', w: .25, h: .4, speed: .9, sea: true, count: 4, parts: [bx(0, 0, 0, .4, .4, .45, 0xffe080), bx(0, -.1, 0, .38, .2, .4, 0xffffff), bx(0, .22, 0, .06, .06, .06, 0xc8a040), bx(.22, 0, 0, .06, .06, .06, 0xc8a040), bx(-.22, 0, 0, .06, .06, .06, 0xc8a040), bx(0, .12, -.24, .06, .06, .06, 0xc8a040), bx(0, 0, -.3, .04, .18, .12, 0xffd060), ...seaEyes(.08, .23, .1)] },
   manta: { name: '쥐가오리', w: .7, h: .3, speed: 1.5, sea: true, count: 2, depth: 5, parts: [bx(0, 0, 0, 1.6, .15, .9, 0x2a2a35), bx(0, -.08, 0, 1.4, .02, .8, 0xf0f0f0), bx(-.2, 0, .5, .12, .1, .2, 0x2a2a35), bx(.2, 0, .5, .12, .1, .2, 0x2a2a35), bx(0, 0, -.8, .04, .04, .8, 0x2a2a35), bx(-.12, .08, .3, .04, .04, .02, 0xffffff), bx(.12, .08, .3, .04, .04, .02, 0xffffff)] },
   seahorse: { name: '해마', w: .12, h: .5, speed: .6, sea: true, count: 4, parts: [bx(0, 0, 0, .12, .4, .15, 0xffb030), bx(0, .25, .08, .12, .12, .2, 0xffb030), bx(0, .25, .22, .05, .05, .1, 0xffb030), bx(0, -.28, -.05, .08, .18, .08, 0xff9a20), bx(0, .05, -.1, .03, .2, .06, 0xffd060), ...seaEyes(.28, .12, .065)] },
-  bloop: { name: '블룹', w: .5, h: .6, speed: .8, sea: true, count: 0, parts: [...MONSTER_PARTS.bloop, ...MONSTER_PARTS.bloopGlow] },
+  bloop: { name: '엘그랜', w: .5, h: .6, speed: .8, sea: true, count: 0, parts: [...MONSTER_PARTS.bloop, ...MONSTER_PARTS.bloopGlow] },
+  toothshark: { name: '블룹', w: .35, h: .5, speed: 1.2, sea: true, count: 0, parts: MONSTER_PARTS.toothshark },
   crab: { name: '꽃게', w: .3, h: .3, speed: .6, sea: true, count: 6, floor: true, parts: [bx(0, 0, 0, .5, .18, .35, 0xe0402a), bx(-.32, .02, .25, .15, .12, .15, 0xe0402a), bx(.32, .02, .25, .15, .12, .15, 0xe0402a), bx(-.3, -.08, 0, .2, .04, .3, 0xc83020), bx(.3, -.08, 0, .2, .04, .3, 0xc83020), bx(-.08, .14, .15, .04, .1, .04, 0x111111), bx(.08, .14, .15, .04, .1, .04, 0x111111)] },
 };
 function seaEyes(y, z, x) { return [bx(-x, y, z, .02, .05, .05, 0x111111), bx(x, y, z, .02, .05, .05, 0x111111)]; }
@@ -788,9 +789,9 @@ const matMonster = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true 
 const matGlowSpots = new THREE.MeshBasicMaterial({ vertexColors: true }); // never dimmed: glows at night
 function geoTiled(list, tile) { const mb = new MB(); for (const p of list) mb.box(p[0], p[1], p[2], p[3], p[4], p[5], p[6], tile); return mb.geometry(); }
 const MONSTERS = [
-  { type: 'toothshark', name: '그림자 이빨상어', scale: 21, tile: T.gravel, side: 'south', phase: 0, radius: .25 },
-  { type: 'spearmonster', name: '창턱 괴물', scale: 25, tile: T.logside, side: 'north', phase: Math.PI, radius: .2 },
-  { type: 'bloop', name: '블룹', scale: 28, tile: T.gravel, side: 'east', phase: 0, radius: .48, catchable: true },
+  { type: 'toothshark', name: '블룹', scale: 21, tile: T.gravel, side: 'south', phase: 0, radius: .25, catchable: true },
+  { type: 'spearmonster', name: '메가 손괴물', scale: 25, tile: T.logside, side: 'north', phase: Math.PI, radius: .2 },
+  { type: 'bloop', name: '엘그랜', scale: 28, tile: T.gravel, side: 'east', phase: 0, radius: .48 },
 ];
 const PATROL = { east: { cx: W + 30, cz: 128, rx: 12, rz: 75 }, south: { cx: 190, cz: D + 30, rx: 70, rz: 12 }, north: { cx: 190, cz: -30, rx: 70, rz: 12 } };
 const monsters = [];
@@ -871,11 +872,11 @@ function tapMonster(m) {
   if (m.tapT > 0) return;
   m.tapT = .8;
   if (rand() < 1 / 50) {
-    addItem(ANIMAL_ID.bloop); sfx.craft(); sfx.splash();
+    addItem(ANIMAL_ID[m.def.type]); sfx.craft(); sfx.splash();
     const c = m.mesh.position; burst(c.x, SEA + 2, c.z, 0xe8f6ff, 60, 10, .6, 10, 6, 1.6);
-    toast('🎉 우와! 블룹을 잡았어요!! 가방 동물 칸을 봐요', 3500);
+    toast('🎉 우와! ' + josa(m.def.name, '을', '를') + ' 잡았어요!! 가방 동물 칸을 봐요', 3500);
     m.mesh.visible = false; m.gone = 180; m.hunting = false;
-  } else { sfx.splash(); toast('블룹이 휙 피했어요! 🐋 (50번에 1번 잡혀요)', 1300); }
+  } else { sfx.splash(); toast(josa(m.def.name, '이', '가') + ' 휙 피했어요! 🦈 (50번에 1번 잡혀요)', 1300); }
 }
 
 // every morning the mountain (zone 0) and the desert (zone 4) grow back. Meadow, forest and snow keep what you built.
@@ -1143,9 +1144,9 @@ const HELP = [
   ['🌊', '물속에 오래 있으면 숨(🫧)이 줄고 하트가 깎여요'], ['🐑', '양을 누르면 양털을 얻어요'],
   ['🎣', '바다 동물을 톡! 누르면 잡아서 가방에 넣어요'], ['💧', '캐기 모드로 물을 누르면 물을 퍼 담아요'],
   ['🏞️', '땅을 파고 물을 부어 연못을 만들고, 잡은 물고기를 물에 넣어 줘요'], ['🦈', '상어는 물속에서 물어요! 조심해요'],
-  ['🐋', '사막 바다와 초원 바다에 거대한 바다 괴물이 살아요! 멀리서 구경해요'], ['💥', '괴물 가까이 헤엄치면 하트가 3~4개 깎여요'],
+  ['🐋', '사막 바다엔 블룹, 초원 바다엔 엘그랜, 눈 나라 바다엔 메가 손괴물이 살아요! 멀리서 구경해요'], ['💥', '괴물 가까이 헤엄치면 하트가 3~4개 깎여요'],
   ['🎯', '블룹은 톡 누르면 50번에 1번 잡을 수 있어요'],
-  ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 멀리 떨어져요! 2초 뒤 펑'],
+  ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 놓으면 2초 뒤 펑! 멀리 떨어져요'],
 ];
 let bookTab = '블록';
 function renderBook() {
@@ -1336,6 +1337,7 @@ function doPlace(p) {
   useItem(sel);
   burst(tx + .5, ty + .5, tz + .5, blockColor(sel), 6, 1.5, .1, 1.5);
   sfx.place(sel);
+  if (sel === B.tnt) lightTnt(tx, ty, tz, 2); // dynamite lights itself: boom 2 seconds after placing
 }
 
 // ---------- placing guide: see-through block where it will go, outline on the block you will dig
@@ -1384,7 +1386,7 @@ function lightTnt(x, y, z, t) {
   if (litKey(x, y, z)) return;
   const mesh = new THREE.Mesh(tntGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }));
   mesh.position.set(x + .5, y + .5, z + .5); scene.add(mesh);
-  lit.push({ x, y, z, t, mesh }); if (t > 1) toast('🧨 멀리 도망가요!', 1500);
+  lit.push({ x, y, z, t, mesh }); if (t > 1) toast('🧨 2초 뒤에 펑! 멀리 도망가요!', 1500);
 }
 function updateTnt(dt) {
   for (let i = lit.length - 1; i >= 0; i--) {
