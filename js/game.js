@@ -1146,7 +1146,7 @@ const HELP = [
   ['🏞️', '땅을 파고 물을 부어 연못을 만들고, 잡은 물고기를 물에 넣어 줘요'], ['🦈', '상어는 물속에서 물어요! 조심해요'],
   ['🐋', '사막 바다엔 블룹, 초원 바다엔 엘그랜, 눈 나라 바다엔 메가 손괴물이 살아요! 멀리서 구경해요'], ['💥', '괴물 가까이 헤엄치면 하트가 3~4개 깎여요'],
   ['🎯', '블룹은 톡 누르면 50번에 1번 잡을 수 있어요'],
-  ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 놓으면 2초 뒤 펑! 멀리 떨어져요'],
+  ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 놓으면 2초 뒤 펑! 멀리 떨어져요'], ['🧟', '다이너마이트를 들고 좀비나 크립펑펑이를 누르면 몸에 붙어요! 한 방에 펑'],
 ];
 let bookTab = '블록';
 function renderBook() {
@@ -1259,7 +1259,9 @@ function act(sx, sy, alt) {
   const p = planAt(sx, sy, alt);
   switch (p.k) {
     case 'bow': doSwing('bow'); sfx.bow(); shoot(p.o.addScaledVector(p.d, .6), p.d, 34, 'arrow'); return;
-    case 'mob': doSwing('mine'); sfx.swing(); return tapMob(p.mob, p.tool);
+    case 'mob':
+      if (cur() === B.tnt && has(B.tnt) && p.mob.M.hostile) { doSwing('place'); return stickTnt(p.mob); }
+      doSwing('mine'); sfx.swing(); return tapMob(p.mob, p.tool);
     case 'monster': doSwing('mine'); return tapMonster(p.mon);
     case 'release': doSwing('place'); return releaseAnimal(p.hit, p.item);
     case 'none': doSwing('mine'); sfx.swing(); return;
@@ -1398,11 +1400,37 @@ function updateTnt(dt) {
     if (l.t <= 0) { scene.remove(l.mesh); l.mesh.material.dispose(); lit.splice(i, 1); explode(l.x, l.y, l.z); }
   }
 }
+// dynamite stuck on a night monster: rides along on its body, then boom after 2 seconds
+const stuck = [];
+function stickTnt(m) {
+  if (stuck.some(s => s.mob === m)) return;
+  useItem(B.tnt); sfx.place(B.tnt);
+  const mesh = new THREE.Mesh(itemGeo(B.tnt), matMob); mesh.scale.setScalar(.45);
+  mesh.position.set(0, m.h * .55, m.w + .12); m.mesh.add(mesh);
+  stuck.push({ mob: m, mesh, t: 2, last: m.center() });
+  toast('🧨 ' + m.M.name + ' 몸에 다이너마이트를 붙였어요! 2초 뒤 펑! 도망가요!', 1800);
+}
+function updateStuck(dt) {
+  for (let i = stuck.length - 1; i >= 0; i--) {
+    const s = stuck[i]; s.t -= dt;
+    const alive = mobs.includes(s.mob);
+    if (alive) s.last = s.mob.center();
+    s.mesh.visible = Math.sin(s.t * (s.t < 1 ? 30 : 12)) > 0;
+    if (rand() < dt * 20) burst(s.last.x, s.last.y + .6, s.last.z, 0xffd040, 1, .5, .08, 2, 3, .4);
+    if (rand() < dt * 6) sfx.fuse();
+    if (s.t <= 0) {
+      if (s.mesh.parent) s.mesh.parent.remove(s.mesh);
+      stuck.splice(i, 1);
+      explode(Math.floor(s.last.x), Math.floor(s.last.y), Math.floor(s.last.z));
+    }
+  }
+}
 function explode(cx, cy, cz) {
   setBlock(cx, cy, cz, 0);
-  const R = 3.2, removed = [];
-  for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) for (let dz = -4; dz <= 4; dz++) {
-    if (dx * dx + dy * dy + dz * dz > R * R) continue;
+  const removed = [];
+  for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) for (let dz = -3; dz <= 3; dz++) {
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > 2.6 * 2.6 || (d2 > 2.0 * 2.0 && rand() < .5)) continue; // rough edge
     const x = cx + dx, y = cy + dy, z = cz + dz, id = get(x, y, z);
     if (!id || id === B.water || BL[id].unbreak) continue;
     if (id === B.tnt) { lightTnt(x, y, z, 0.3 + rand() * 0.4); continue; }
@@ -1912,6 +1940,7 @@ function frame(now) {
     updateSeaRespawn(dt);
     updateMonsters(dt, t);
     updateTnt(dt);
+    updateStuck(dt);
     updateProjectiles(dt);
     updateTurrets(dt);
     renderStatus();
@@ -1944,7 +1973,7 @@ requestAnimationFrame(frame);
 // debug handle for testing in a browser console
 window.HC = { get player() { return player; }, get mobs() { return mobs; }, setTime: (t) => { time = t; }, noGrace: () => { zombieGrace = 0; zombieTimer = 0; },
   setBlock, get, lightTnt, B, BL, get inv() { return inv; }, get slots() { return slots; }, get turrets() { return turrets; }, zoneAt: (x, z) => zoneMap[z * W + x], addItem,
-  get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, regenZones, get edits() { return edits; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
+  get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, updateStuck, updateTnt, regenZones, get edits() { return edits; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
   look: (x, y, z) => { const e = player.pos.y + 1.55, dx = x - player.pos.x, dy = y - e, dz = z - player.pos.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
   selectItem: (id) => { if (!slots.includes(id)) slots[selSlot] = id; selSlot = slots.indexOf(id); renderHotbar(); } };
 })();
