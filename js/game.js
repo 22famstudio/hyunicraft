@@ -653,7 +653,7 @@ class Mob {
     const M = MOB[type]; this.type = type; this.M = M;
     this.pos = new V3(x, y, z); this.vel = new V3(); this.yaw = rand() * Math.PI * 2;
     this.w = M.w; this.h = M.h; this.hp = M.hp || 1; this.timer = rand() * 3; this.walking = false; this.hurtT = 0;
-    this.onGround = false; this.inWater = false; this.hop = 0; this.attackT = 0; this.sheared = 0; this.burn = 0;
+    this.onGround = false; this.inWater = false; this.hop = 0; this.attackT = 0; this.sheared = 0; this.burn = 0; this.angry = 0;
     this.mat = M.hostile ? matMob.clone() : matMob;
     if (M.hostile) tinted.push(this.mat);
     this.mesh = new THREE.Group(); this.mesh.add(new THREE.Mesh(mobGeo(type), this.mat));
@@ -673,6 +673,9 @@ class Mob {
     let speed = 0;
     if (M.hostile) {
       const dx = player.pos.x - this.pos.x, dz = player.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
+      // calm until you touch or hit it first; stays angry for 20 seconds (or until you get far away)
+      if (this.angry > 0) { this.angry -= dt; if (dist > 28) this.angry = 0; }
+      const mad = this.angry > 0;
       if (!isNight() && !(this.fuse > 0)) { this.burn += dt; if (this.burn > 1 + (this.id || 0)) { poof(this, 0xffa040); this.remove(); return; } }
       if (this.type === 'creep') {
         if (this.fuse > 0) { // lit: stand still, blink, then boom after 2 seconds
@@ -682,14 +685,14 @@ class Mob {
           if (rand() < dt * 10) { sfx.fuse(); burst(this.pos.x, this.pos.y + 1.85, this.pos.z, 0xffd040, 1, .5, .07, 2, 3, .4); }
           if (dist > 6) { this.fuse = 0; this.mesh.scale.setScalar(1); } // you ran away in time
           else if (this.fuse <= 0) { creepBoom(this); return; }
-        } else if (!player.dead && dist < 28) {
+        } else if (!player.dead && mad) {
           this.yaw = Math.atan2(dx, dz); speed = dist > 1.8 ? M.speed : 0;
           if (dist < 2.4 && Math.abs(player.pos.y - this.pos.y) < 2) {
             this.fuse = 2; speed = 0; toast('크립펑펑이가 펑 하려고 해요! 얼른 도망가요! 💥', 1800); tone(900, .4, 'square', .06, 300);
           }
         } else { this.wander(dt); speed = this.walking ? M.speed * .6 : 0; }
         if (this.fuse > 0) speed = 0;
-      } else if (!player.dead && dist < 28) {
+      } else if (!player.dead && mad) {
         this.yaw = Math.atan2(dx, dz); speed = dist > 1.1 ? M.speed : 0;
         this.attackT -= dt;
         if (dist < 1.3 && Math.abs(player.pos.y - this.pos.y) < 1.6 && this.attackT <= 0) {
@@ -724,7 +727,9 @@ class Mob {
     if (this.M.bite && !this.pet && !player.dead) {
       const pc = _p.set(player.pos.x, player.pos.y + .8, player.pos.z), dist = this.pos.distanceTo(pc);
       this.attackT -= dt;
-      if (player.inWater && dist < 10) {
+      if (this.angry > 0) this.angry -= dt;
+      if (player.inWater && dist < 1.2 && !(this.angry > 0)) this.angry = 10; // you bumped into it
+      if (player.inWater && dist < 10 && this.angry > 0) {
         this.target = pc.clone(); this.timer = 0.5; sp *= 1.1;
         if (dist < 1.6 && this.attackT <= 0) {
           this.attackT = 2; hurtPlayer(1); toast(this.M.name + '가 물었어요! 얼른 나가요! 🦈', 1500);
@@ -815,7 +820,7 @@ function addMonster(def) {
   if (def.type === 'bloop') g.add(new THREE.Mesh(geoTiled(MONSTER_PARTS.bloopGlow, T.smooth), matGlowSpots));
   g.scale.setScalar(def.scale); scene.add(g);
   const P = PATROL[def.side], th = def.phase + rand();
-  const m = { def, mesh: g, th, yaw: 0, head: new V3(P.cx + Math.cos(th) * P.rx, SEA, P.cz + Math.sin(th) * P.rz), hunting: false, biteT: 0, tapT: 0, half: 1.2 * def.scale, gone: 0 };
+  const m = { def, mesh: g, th, yaw: 0, head: new V3(P.cx + Math.cos(th) * P.rx, SEA, P.cz + Math.sin(th) * P.rz), hunting: false, angry: 0, biteT: 0, tapT: 0, half: 1.2 * def.scale, gone: 0 };
   m.yaw = Math.atan2(-Math.sin(th) * P.rx, Math.cos(th) * P.rz); // swim along the patrol loop
   monsters.push(m); placeMonster(m, 0); return m;
 }
@@ -845,7 +850,8 @@ function updateMonsters(dt, t) {
     const wet = player.inWater || pp.y < SEA + 1.5;
     const dHead = Math.hypot(pp.x - m.head.x, pp.z - m.head.z);
     const wasHunting = m.hunting;
-    m.hunting = !player.dead && near && wet && dHead < 90 && !inDeep(pp);
+    if (m.angry > 0) { m.angry -= dt; if (!near || !wet || inDeep(pp)) m.angry -= dt * 4; } // calms down fast once you are safe
+    m.hunting = !player.dead && m.angry > 0 && near && wet && dHead < 90 && !inDeep(pp);
     if (m.hunting && !wasHunting) { toast('⚠️ 거대한 ' + josa(m.def.name, '이', '가') + ' 다가와요! 땅으로 도망가요!', 2500); tone(55, 1.4, 'sawtooth', .12, 40); shake = Math.max(shake, .15); }
     let tx, tz;
     if (m.hunting) { tx = pp.x; tz = pp.z; }
@@ -856,10 +862,10 @@ function updateMonsters(dt, t) {
     m.head.x += Math.sin(m.yaw) * sp * dt; m.head.z += Math.cos(m.yaw) * sp * dt;
     clampHead(m); placeMonster(m, t);
     m.biteT -= dt; m.tapT -= dt;
-    if (!player.dead && m.biteT <= 0) {
+    if (!player.dead && m.biteT <= 0 && m.hunting) { // only bites when you made it angry
       const pc = new V3(pp.x, pp.y + .8, pp.z);
       if (distToMonster(m, pc) < m.def.radius * m.def.scale + 2.5) {
-        m.biteT = 4; player.invul = 0; hurtPlayer(rand() < .5 ? 3 : 4); sfx.boom();
+        m.biteT = 4; m.angry = 0; player.invul = 0; hurtPlayer(rand() < .5 ? 3 : 4); sfx.boom();
         toast(m.def.name + '에게 물렸어요! 💥 얼른 땅으로!', 2200);
         const k = new V3(127.5 - pp.x, 0, 127.5 - pp.z).normalize(); player.vel.x = k.x * 12; player.vel.z = k.z * 12; player.vel.y = 7;
         burst(pc.x, pc.y, pc.z, 0x9ad8ff, 30, 6, .3, 6, 8, 1);
@@ -979,7 +985,11 @@ function tapMonster(m) {
     else { toast(josa(DEEP_NAME, '은', '는') + ' 잡을 수 없어요! 만지면 찌릿 ⚡ 멀리서 구경해요 👀', 2000); tone(1400, .15, 'square', .04, 900); }
     return;
   }
-  if (!m.def.catchable) { toast(josa(m.def.name, '은', '는') + ' 너무 커서 잡을 수 없어요! 멀리서 구경해요 👀', 2000); tone(70, .8, 'sawtooth', .08, 50); return; }
+  if (!m.def.catchable) {
+    if (m.tapT > 0) return;
+    m.tapT = .8; m.angry = 25;
+    toast(josa(m.def.name, '은', '는') + ' 너무 커서 잡을 수 없어요! 건드려서 화났어요 😠 땅으로 도망가요!', 2200); tone(70, .8, 'sawtooth', .08, 50); return;
+  }
   if (m.tapT > 0) return;
   m.tapT = .8;
   if (rand() < 1 / 50) {
@@ -987,7 +997,7 @@ function tapMonster(m) {
     const c = m.mesh.position; burst(c.x, SEA + 2, c.z, 0xe8f6ff, 60, 10, .6, 10, 6, 1.6);
     toast('🎉 우와! ' + josa(m.def.name, '을', '를') + ' 잡았어요!! 가방 동물 칸을 봐요', 3500);
     m.mesh.visible = false; m.gone = 180; m.hunting = false;
-  } else { sfx.splash(); toast(josa(m.def.name, '이', '가') + ' 휙 피했어요! 🦈 (50번에 1번 잡혀요)', 1300); }
+  } else { sfx.splash(); m.angry = 25; toast(josa(m.def.name, '이', '가') + ' 휙 피했어요! 🦈 화났어요! (50번에 1번 잡혀요)', 1300); }
 }
 
 // every morning the mountain (zone 0) and the desert (zone 4) grow back. Meadow, forest and snow keep what you built.
@@ -1029,7 +1039,12 @@ function updateZombieSpawns(dt) {
     return;
   }
 }
+function angerMob(m) {
+  if (!(m.angry > 0) && m.type !== 'creep') toast(m.M.name + '가 화났어요! 😠 때려서 물리치거나 도망가요', 1500);
+  m.angry = 20;
+}
 function damageZombie(m, dmg, fx, fz) {
+  angerMob(m);
   m.hp -= dmg; m.hurtT = 0.25; sfx.hit();
   const l = Math.hypot(fx, fz) || 1;
   m.vel.x = fx / l * 9; m.vel.z = fz / l * 9; m.vel.y = 5;
@@ -1249,12 +1264,12 @@ const HELP = [
   ['⛰️', '산: 철, 금, 보석, 루비, 색깔 바위'], ['🌳', '숲: 참나무, 자작나무, 벚나무, 버섯'],
   ['🌼', '초원: 꽃, 풀, 호박, 수박, 건초'], ['❄️', '눈 나라: 눈, 얼음, 가문비나무, 에메랄드'],
   ['🏜️', '사막: 모래, 사암, 선인장, 붉은 흙벽'], ['🐠', '바다: 산호, 바다돌, 바다 등불'],
-  ['🌙', '밤에는 좀비가 나와요! 집 안에 숨어요'], ['🗡️', '나무 검으로 좀비를 4번 치면 물리쳐요 (맨손은 8번)'], ['💥', '크립펑펑이는 가까이 오면 깜빡이다 2초 뒤 펑! 얼른 멀리 도망가요 (블록은 안 부서져요)'],
+  ['🌙', '밤에는 좀비가 나와요! 먼저 때리지 않으면 공격하지 않아요'], ['🗡️', '나무 검으로 좀비를 4번 치면 물리쳐요 (맨손은 8번)'], ['💥', '크립펑펑이를 건드리면 쫓아와서 깜빡이다 2초 뒤 펑! 얼른 멀리 도망가요 (블록은 안 부서져요)'],
   ['🏹', '활을 들고 화면을 누르면 화살을 쏴요'], ['🔫', '터렛을 놓으면 좀비를 자동으로 쏴요'],
   ['🔥', '불빛 근처에는 좀비가 안 나와요'], ['🛏️', '침대를 누르면 잠자고 아침이 돼요'],
   ['🌊', '물속에 오래 있으면 숨(🫧)이 줄고 하트가 깎여요'], ['🐑', '양을 누르면 양털을 얻어요'],
   ['🎣', '바다 동물을 톡! 누르면 잡아서 가방에 넣어요'], ['💧', '캐기 모드로 물을 누르면 물을 퍼 담아요'],
-  ['🏞️', '땅을 파고 물을 부어 연못을 만들고, 잡은 물고기를 물에 넣어 줘요'], ['🦈', '상어는 물속에서 물어요! 조심해요'],
+  ['🏞️', '땅을 파고 물을 부어 연못을 만들고, 잡은 물고기를 물에 넣어 줘요'], ['🦈', '상어나 바다 괴물은 건드리면 화나서 물어요! 건드리지 않으면 괜찮아요'],
   ['🐋', '사막 바다엔 블룹, 초원 바다엔 엘그랜, 눈 나라 바다엔 메가 손괴물이 살아요! 멀리서 구경해요'], ['💥', '괴물 가까이 헤엄치면 하트가 3~4개 깎여요'], ['💡', '초원 바다 깊은 구덩이엔 전구 달팽이가 살아요! 쫓아오진 않지만 만지면 찌릿 ⚡ 하트 3개'],
   ['🎯', '블룹은 톡 누르면 50번에 1번 잡을 수 있어요'],
   ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 놓으면 2초 뒤 펑! 멀리 떨어져요'], ['🧟', '다이너마이트를 들고 좀비나 크립펑펑이를 누르면 몸에 붙어요! 한 방에 펑'],
@@ -1518,7 +1533,7 @@ function stickTnt(m) {
   useItem(B.tnt); sfx.place(B.tnt);
   const mesh = new THREE.Mesh(itemGeo(B.tnt), matMob); mesh.scale.setScalar(.45);
   mesh.position.set(0, m.h * .55, m.w + .12); m.mesh.add(mesh);
-  stuck.push({ mob: m, mesh, t: 2, last: m.center() });
+  stuck.push({ mob: m, mesh, t: 2, last: m.center() }); m.angry = 20;
   toast('🧨 ' + m.M.name + ' 몸에 다이너마이트를 붙였어요! 2초 뒤 펑! 도망가요!', 1800);
 }
 function updateStuck(dt) {
