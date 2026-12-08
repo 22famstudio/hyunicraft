@@ -285,6 +285,9 @@ function oreAt(x, y, z, zone, s) {
   if (g < .06) return B.granite; if (g < .11) return B.gravel; if (g < .13) return B.clay;
   return B.stone;
 }
+// the deep sea: a big hole at the bottom of the meadow sea (east edge). 전구 달팽이 lives in it.
+const DEEP = { x: 244, z: 128, rx: 10, rz: 16 };
+const inDeep = p => ((p.x - DEEP.x) / DEEP.rx) ** 2 + ((p.z - DEEP.z) / DEEP.rz) ** 2 < 1; // 엘그랜 never comes over the hole
 function generate(s) {
   world.fill(0);
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
@@ -305,7 +308,9 @@ function generate(s) {
     const ex = Math.max(0, Math.abs(x - 127.5) - 96), ez = Math.max(0, Math.abs(z - 127.5) - 96);
     const e = Math.hypot(ex, ez) / (24 + vnoise(x / 20, z / 20, s + 8) * 10);
     const isl = 1 - smoothstep(0, 1, e);
-    const h = clamp(Math.floor(5 + (hz - 5) * isl), 2, H - 5);
+    let h = clamp(Math.floor(5 + (hz - 5) * isl), 2, H - 5);
+    const pd = Math.hypot((x - DEEP.x) / DEEP.rx, (z - DEEP.z) / DEEP.rz);
+    if (pd < 1) h = Math.min(h, Math.round(1 + Math.max(0, (pd - .55) / .45) ** 1.5 * (h - 1))); // flat floor at y=1, steep walls
     const ci = z * W + x; heightMap[ci] = h; zoneMap[ci] = zone;
     const beach = h <= SEA + 1;
     const pcell = hash2(Math.floor(x / 3), Math.floor(z / 3), s + 99), pcol = 14 + Math.floor(hash2(Math.floor(x / 3) + 5, Math.floor(z / 3) - 3, s + 5) * 10);
@@ -320,6 +325,7 @@ function generate(s) {
       else if (zone === 4) id = B.sand;
       else id = B.grass;
       if (zone === 4 && mesa > 0.3 && y >= 15 && !beach) id = y === h ? B.redsand : TERRA[y % 5];
+      if (y === h && pd < .8) id = hash2(x, z, s + 77) < .5 ? B.seastone : B.gravel; // dark deep-sea floor
       if (zone === 0 && !beach && h >= 25 && h < 36 && y >= h - 1) {
         if (pcell < 0.28) id = pcol;
         else { const r = hash3(x, y, z, s + 40); if (r < .04) id = B.ironore; else if (r < .055) id = B.coalore; else if (r < .062) id = B.goldore; else if (r < .066) id = B.gemore; else if (r < .07) id = B.rubyore; }
@@ -530,6 +536,7 @@ const sfx = {
   swish() { noiseSfx(0.1, 0.12, 3000); },
   bow() { tone(400, 0.12, 'triangle', 0.18, 180); },
   zap() { tone(1200, 0.06, 'square', 0.05, 600); },
+  shock() { noiseSfx(0.5, 0.3, 4500); tone(1600, 0.35, 'sawtooth', 0.09, 180); setTimeout(() => tone(2400, 0.2, 'square', 0.06, 700), 90); },
   splash() { noiseSfx(0.35, 0.15, 700); },
   fuse() { noiseSfx(0.08, 0.08, 4000); },
   day() { [392, 523, 659].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.12), i * 150)); },
@@ -800,6 +807,7 @@ function initMonsters() {
   for (const m of monsters) scene.remove(m.mesh);
   monsters.length = 0;
   for (const def of MONSTERS) addMonster(def);
+  addDeep();
 }
 function addMonster(def) {
   const g = new THREE.Group();
@@ -830,13 +838,14 @@ function distToMonster(m, p) { // distance from point p to the monster's body li
 }
 function updateMonsters(dt, t) {
   for (const m of monsters) {
+    if (m.def.deep) { updateDeep(m, dt, t); continue; }
     if (m.gone > 0) { m.gone -= dt; if (m.gone <= 0) { m.mesh.visible = true; } else continue; }
     const P = PATROL[m.def.side], pp = player.pos;
     const near = m.def.side === 'east' ? pp.x > W - 35 : m.def.side === 'north' ? pp.z < 35 : pp.z > D - 35;
     const wet = player.inWater || pp.y < SEA + 1.5;
     const dHead = Math.hypot(pp.x - m.head.x, pp.z - m.head.z);
     const wasHunting = m.hunting;
-    m.hunting = !player.dead && near && wet && dHead < 90;
+    m.hunting = !player.dead && near && wet && dHead < 90 && !inDeep(pp);
     if (m.hunting && !wasHunting) { toast('⚠️ 거대한 ' + josa(m.def.name, '이', '가') + ' 다가와요! 땅으로 도망가요!', 2500); tone(55, 1.4, 'sawtooth', .12, 40); shake = Math.max(shake, .15); }
     let tx, tz;
     if (m.hunting) { tx = pp.x; tz = pp.z; }
@@ -858,6 +867,100 @@ function updateMonsters(dt, t) {
     }
   }
 }
+// ================================================================ DEEP SEA: 전구 달팽이 (designed by 현동)
+// A snail with a toothy spiral shell, a many-eyed head and light-bulb tentacles. It sits at the bottom of the deep hole
+// and never chases you. Touch it (or poke it) and it zaps you with electricity: 3 hearts.
+const DEEP_NAME = '전구 달팽이', DEEP_SCALE = 3.2, DEEP_HEAD_Y = 2.05;
+const DP = (function () {
+  const body = [], deco = [], head = [], hdeco = [], bulbs = [], bulbAt = [];
+  const BR = 0x6a5030, CREAM = 0xd9c48a, TOOTH = 0xf0e6c8;
+  // little legs all around under the shell
+  body.push(bx(0, .2, 0, 1.9, .4, 1.4, 0x4e3c22));
+  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, l = i % 2 ? .42 : .3; deco.push(bx(Math.cos(a) * 1.05, l / 2, Math.sin(a) * .8, .08, l, .08, CREAM)); }
+  // the shell
+  body.push(bx(0, .62, 0, 2.3, .46, 1.7, 0x8a6a3a), bx(0, .98, 0, 2.0, .3, 1.5, 0x80603a), bx(0, 1.2, 0, 1.5, .18, 1.2, 0x7a5a34), bx(0, 1.33, 0, .9, .1, .8, 0x725232));
+  // big spiral with a toothy mouth on the front
+  deco.push(bx(-.25, .7, .86, 1.2, .56, .02, 0x5a3e1e), bx(-.25, .7, .875, .94, .4, .02, 0xb08a4a), bx(-.25, .7, .89, .68, .26, .02, 0x5a3e1e), bx(-.25, .7, .905, .44, .13, .02, 0x1a0a08));
+  rowX(-.43, -.07, .072, x => deco.push(bx(x, .745, .915, .035, .045, .01, TOOTH), bx(x + .036, .655, .915, .035, .045, .01, TOOTH)));
+  rowX(-.82, .32, .082, x => deco.push(bx(x, .38, .875, .045, .09, .03, TOOTH)));
+  rowX(-.45, .25, .1, x => deco.push(bx(x, 1.19 + (Math.round(x * 10 + 10) % 2 ? .05 : 0), .61, .06, .1, .02, 0x3a2810))); // zigzag
+  deco.push(bx(.72, .62, .86, .24, .32, .02, 0x4a3218), bx(.72, .62, .875, .15, .22, .02, 0x2a1a0a), bx(.72, .62, .885, .02, .22, .01, 0x4a3218)); // little door
+  for (const k of [-1, 1]) deco.push(bx(k * 1.16, .66, 0, .02, .44, .9, 0x5a3e1e), bx(k * 1.175, .66, 0, .02, .28, .56, 0xb08a4a), bx(k * 1.19, .66, 0, .02, .12, .24, 0x5a3e1e));
+  // tail with a claw box and two eye stalks
+  body.push(bx(1.4, .45, .15, .5, .13, .13, BR), bx(1.8, .42, .15, .4, .11, .11, BR), bx(2.1, .42, .15, .3, .26, .26, 0x7a6040));
+  deco.push(bx(2.3, .33, .23, .14, .05, .05, CREAM), bx(2.3, .33, .07, .14, .05, .05, CREAM));
+  for (const sx of [2.02, 2.2]) { body.push(bx(sx, 1.15, .15, .05, 1.2, .05, BR)); deco.push(bx(sx, 1.86, .15, .15, .24, .09, 0xf4f0e0), bx(sx, 1.86, .2, .03, .15, .01, 0x1a1a1a)); }
+  deco.push(bx(-1.4, .3, .55, .5, .035, .035, BR), bx(-1.35, .42, .68, .4, .035, .035, BR)); // whiskers
+  body.push(bx(0, 1.5, .05, .12, .3, .12, BR)); // neck
+  // the head (its own group so it can sway), lots of eyes around a glowing square
+  head.push(bx(0, 0, 0, 1.25, 1.05, .85, 0x6e5a36), bx(0, 0, 0, 1.05, 1.25, .75, 0x6a5634), bx(0, 0, 0, 1.4, .8, .7, 0x6a5634));
+  bulbs.push(bx(0, 0, .44, .34, .34, .02, 0xffd84a)); hdeco.push(bx(0, 0, .455, .2, .2, .02, 0x201408));
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2, x = Math.cos(a) * .44, y = Math.sin(a) * .36;
+    hdeco.push(bx(x, y, .432, .19, .19, .02, 0x4a3820), bx(x, y, .445, .15, .15, .02, 0xf2eedc), bx(x, y, .462, .07, .07, .01, 0x1a1a1a));
+  }
+  for (const x of [-.35, -.1, .15, .38]) hdeco.push(bx(x, -.7, .15, .04, .3, .04, BR));
+  // tentacles that end in light bulbs
+  const TENT = [[0, .6, 0, 0, 1.25, .05, .3], [-.3, .5, 0, -.75, 1.05, 0, .22], [.3, .5, 0, .7, 1.05, 0, .22], [-.62, .2, 0, -1.5, .5, .1, .28], [.62, .2, 0, 1.45, .45, .1, .28],
+    [-.5, .4, -.1, -1.2, .95, -.25, .2], [.5, .4, -.1, 1.15, .9, -.25, .22], [-.62, -.2, 0, -1.35, -.3, .15, .22], [.62, -.2, 0, 1.35, -.35, .15, .2],
+    [-.45, -.45, .1, -.95, -.65, .35, .2], [.45, -.45, .1, .95, -.65, .35, .22], [0, .45, -.35, .1, .95, -.9, .2]];
+  for (const [sx, sy, sz, ex, ey, ez, sz2] of TENT) {
+    for (let k = 1; k <= 6; k++) { const t = k / 7; head.push(bx(sx + (ex - sx) * t, sy + (ey - sy) * t + Math.sin(Math.PI * t) * .22, sz + (ez - sz) * t, .08, .08, .08, BR)); }
+    hdeco.push(bx(ex, ey - sz2 * .62, ez, sz2 * .55, sz2 * .3, sz2 * .55, 0xb89a50));
+    bulbs.push(bx(ex, ey + .05, ez, sz2, sz2 * 1.1, sz2, 0xffe066)); bulbAt.push([ex, ey + .05, ez, sz2]);
+  }
+  return { body, deco, head, hdeco, bulbs, bulbAt };
+})();
+const matBulb = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }); // shines through the dark water
+const DEEP_BOXES = [[-1.2, 0, -.9, 1.2, 1.4, .9], [-.75, 1.4, -.5, .75, 2.65, .5], [1.15, .25, -.05, 2.3, 2.0, .3]];
+const _dl = new V3(), _dp = new V3();
+function addDeep() {
+  const g = new THREE.Group(), hg = new THREE.Group();
+  g.add(new THREE.Mesh(geoTiled(DP.body, T.gravel), matMonster), new THREE.Mesh(geoTiled(DP.deco, T.smooth), matMonster));
+  hg.position.y = DEEP_HEAD_Y;
+  hg.add(new THREE.Mesh(geoTiled(DP.head, T.gravel), matMonster), new THREE.Mesh(geoTiled(DP.hdeco, T.smooth), matMonster), new THREE.Mesh(geoTiled(DP.bulbs, T.smooth), matBulb));
+  const glowMat = new THREE.SpriteMaterial({ map: haloTex, color: 0xfff0a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: .5 });
+  for (const [x, y, z, sz] of DP.bulbAt) { const sp = new THREE.Sprite(glowMat); sp.position.set(x, y, z); sp.scale.setScalar(sz * 3.2); sp.raycast = () => { }; sp.renderOrder = 4; hg.add(sp); }
+  g.add(hg); g.scale.setScalar(DEEP_SCALE); scene.add(g);
+  const m = { def: { type: 'bulbsnail', name: DEEP_NAME, deep: true }, mesh: g, headG: hg, glowMat, gone: 0, zapT: 0, tapT: 0, flashT: 0, seen: false, yaw: -Math.PI / 2 };
+  monsters.push(m); placeDeep(m, 0); return m;
+}
+function placeDeep(m, t) { // creeps very slowly back and forth on the floor, facing the island
+  m.mesh.position.set(DEEP.x, 2, DEEP.z - 2 + Math.sin(t * .03) * 3);
+  m.mesh.rotation.y = m.yaw = -Math.PI / 2 + Math.sin(t * .05) * .2;
+  m.headG.rotation.z = Math.sin(t * .5) * .06; m.headG.rotation.x = Math.sin(t * .37) * .04; m.headG.position.y = DEEP_HEAD_Y + Math.sin(t * .8) * .04;
+  m.mesh.updateMatrixWorld(true);
+}
+function deepDist(m, p) { // world distance from p to the snail's body or bulbs
+  _dl.copy(p); m.mesh.worldToLocal(_dl);
+  let best = 1e9;
+  for (const b of DEEP_BOXES) best = Math.min(best, Math.hypot(Math.max(b[0] - _dl.x, 0, _dl.x - b[3]), Math.max(b[1] - _dl.y, 0, _dl.y - b[4]), Math.max(b[2] - _dl.z, 0, _dl.z - b[5])));
+  for (const [x, y, z] of DP.bulbAt) best = Math.min(best, Math.hypot(_dl.x - x, _dl.y - y - DEEP_HEAD_Y, _dl.z - z) - .2);
+  return Math.max(0, best) * DEEP_SCALE;
+}
+function shockPlayer(m, msg) {
+  m.zapT = 2.5; m.flashT = .6; player.invul = 0; hurtPlayer(3); sfx.shock(); shake = Math.max(shake, .4);
+  toast(msg, 2200);
+  const pp = player.pos, c = m.mesh.position, k = new V3(pp.x - c.x, 0, pp.z - c.z);
+  if (k.lengthSq() < .01) k.set(-1, 0, 0);
+  k.normalize(); player.vel.x = k.x * 10; player.vel.z = k.z * 10; player.vel.y = 6;
+  const from = m.headG.getWorldPosition(new V3()), to = new V3(pp.x, pp.y + 1, pp.z); // sparks from the head to you
+  for (let i = 0; i <= 10; i++) { const q = from.clone().lerp(to, i / 10); burst(q.x + (rand() - .5) * .8, q.y + (rand() - .5) * .8, q.z + (rand() - .5) * .8, i % 2 ? 0x9fe8ff : 0xfff060, 3, 1.5, .18, 1, 0, .45); }
+}
+function updateDeep(m, dt, t) {
+  placeDeep(m, t);
+  m.zapT -= dt; m.tapT -= dt; m.flashT -= dt;
+  const zap = m.flashT > 0;
+  matBulb.color.setScalar(zap ? (Math.sin(t * 60) > 0 ? 1.8 : .4) : .85 + Math.sin(t * 3) * .1 + Math.sin(t * 13.7) * .05);
+  m.glowMat.opacity = zap ? .95 : .45 + Math.sin(t * 2.3) * .08;
+  m.glowMat.color.set(zap ? 0x9fe8ff : 0xfff0a0);
+  if (player.dead) return;
+  const pp = player.pos, d = Math.hypot(pp.x - m.mesh.position.x, pp.z - m.mesh.position.z);
+  if (!m.seen && d < 22 && pp.y < SEA + 1.5) { m.seen = true; toast('💡 깊은 바다에 ' + josa(DEEP_NAME, '이', '가') + ' 살아요! 만지면 찌릿 ⚡ 구경만 해요', 3200); }
+  if (m.zapT > 0 || d > 14) return;
+  const touch = Math.min(deepDist(m, _dp.set(pp.x, pp.y + .2, pp.z)), deepDist(m, _dp.set(pp.x, pp.y + .9, pp.z)), deepDist(m, _dp.set(pp.x, pp.y + 1.6, pp.z)));
+  if (touch < .5) shockPlayer(m, '찌릿! ' + josa(DEEP_NAME, '을', '를') + ' 만지면 전기가 나와요! ⚡');
+}
 function monsterHit(ray, maxT) { // nearest giant the ray touches
   let best = null, bt = maxT;
   for (const m of monsters) {
@@ -868,6 +971,14 @@ function monsterHit(ray, maxT) { // nearest giant the ray touches
   return best ? { mon: best, t: bt } : null;
 }
 function tapMonster(m) {
+  if (m.def.deep) { // poking it with your hand counts as touching
+    if (m.tapT > 0) return;
+    m.tapT = .6;
+    const pp = player.pos;
+    if (m.zapT <= 0 && deepDist(m, _dp.set(pp.x, pp.y + 1.2, pp.z)) < 4.5) shockPlayer(m, '찌릿! ' + josa(DEEP_NAME, '을', '를') + ' 손으로 만지면 전기가 나와요! ⚡');
+    else { toast(josa(DEEP_NAME, '은', '는') + ' 잡을 수 없어요! 만지면 찌릿 ⚡ 멀리서 구경해요 👀', 2000); tone(1400, .15, 'square', .04, 900); }
+    return;
+  }
   if (!m.def.catchable) { toast(josa(m.def.name, '은', '는') + ' 너무 커서 잡을 수 없어요! 멀리서 구경해요 👀', 2000); tone(70, .8, 'sawtooth', .08, 50); return; }
   if (m.tapT > 0) return;
   m.tapT = .8;
@@ -1144,7 +1255,7 @@ const HELP = [
   ['🌊', '물속에 오래 있으면 숨(🫧)이 줄고 하트가 깎여요'], ['🐑', '양을 누르면 양털을 얻어요'],
   ['🎣', '바다 동물을 톡! 누르면 잡아서 가방에 넣어요'], ['💧', '캐기 모드로 물을 누르면 물을 퍼 담아요'],
   ['🏞️', '땅을 파고 물을 부어 연못을 만들고, 잡은 물고기를 물에 넣어 줘요'], ['🦈', '상어는 물속에서 물어요! 조심해요'],
-  ['🐋', '사막 바다엔 블룹, 초원 바다엔 엘그랜, 눈 나라 바다엔 메가 손괴물이 살아요! 멀리서 구경해요'], ['💥', '괴물 가까이 헤엄치면 하트가 3~4개 깎여요'],
+  ['🐋', '사막 바다엔 블룹, 초원 바다엔 엘그랜, 눈 나라 바다엔 메가 손괴물이 살아요! 멀리서 구경해요'], ['💥', '괴물 가까이 헤엄치면 하트가 3~4개 깎여요'], ['💡', '초원 바다 깊은 구덩이엔 전구 달팽이가 살아요! 쫓아오진 않지만 만지면 찌릿 ⚡ 하트 3개'],
   ['🎯', '블룹은 톡 누르면 50번에 1번 잡을 수 있어요'],
   ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 놓으면 2초 뒤 펑! 멀리 떨어져요'], ['🧟', '다이너마이트를 들고 좀비나 크립펑펑이를 누르면 몸에 붙어요! 한 방에 펑'],
 ];
@@ -1973,7 +2084,7 @@ requestAnimationFrame(frame);
 // debug handle for testing in a browser console
 window.HC = { get player() { return player; }, get mobs() { return mobs; }, setTime: (t) => { time = t; }, noGrace: () => { zombieGrace = 0; zombieTimer = 0; },
   setBlock, get, lightTnt, B, BL, get inv() { return inv; }, get slots() { return slots; }, get turrets() { return turrets; }, zoneAt: (x, z) => zoneMap[z * W + x], addItem,
-  get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, updateStuck, updateTnt, regenZones, get edits() { return edits; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
+  get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, DEEP, deepDist, updateStuck, updateTnt, regenZones, get edits() { return edits; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
   look: (x, y, z) => { const e = player.pos.y + 1.55, dx = x - player.pos.x, dy = y - e, dz = z - player.pos.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
   selectItem: (id) => { if (!slots.includes(id)) slots[selSlot] = id; selSlot = slots.indexOf(id); renderHotbar(); } };
 })();
