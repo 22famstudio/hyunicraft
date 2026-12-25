@@ -1020,7 +1020,8 @@ function tapMonster(m) {
 }
 
 // ================================================================ CITY GIANT: 왱왱이
-// A walking warning tower: striped legs, a yellow traffic-box body, loudspeaker hands and a flashing dome with two big eyes.
+// A thin rusty giant made of old street junk: bony legs, a rib cage full of hanging cables, very long arms,
+// and one big toothy loudspeaker for a face, with a red and a blue warning lamp on stalks for eyes.
 // It visits the city now and then, strolls along the roads and knocks holes in the towers (they are repaired every morning).
 // It never touches you unless you hit it first.
 const SIREN_NAME = '왱왱이', SIREN_HP = 20;
@@ -1028,18 +1029,47 @@ const smatRed = new THREE.MeshBasicMaterial({ vertexColors: true }), smatBlue = 
 const matSiren = new THREE.MeshBasicMaterial({ vertexColors: true }); tinted.push(matSiren);
 function sirenModel() {
   const g = new THREE.Group(), part = (list, mat, x, y, z, parent = g) => { const p = new THREE.Group(); p.position.set(x, y, z); p.add(new THREE.Mesh(geoFrom(list), mat)); parent.add(p); return p; };
-  const W1 = 0xf4f4f0, R1 = 0xe04a3a, Y = 0xf6bd2a, K = 0x2c3036, S = 0x6d7a86, O = 0xff8a2a;
-  const leg = () => [...[0, 1, 2, 3, 4].map(i => bx(0, -.35 - i * .6, 0, .8, .6, .8, i % 2 ? W1 : R1)), bx(0, -3.2, .15, 1.15, .4, 1.4, K)];
-  const legs = [part(leg(), matSiren, -.8, 3.4, 0), part(leg(), matSiren, .8, 3.4, 0)];
-  part([bx(0, .1, 0, 2.6, .4, 1.5, K), bx(0, 1.6, 0, 2.9, 2.7, 1.7, Y), bx(0, .55, .01, 2.94, .3, 1.72, K), bx(0, 2.65, .01, 2.94, .3, 1.72, K),
-    bx(-.75, 1.6, .87, .8, .8, .06, K), bx(-.75, 1.6, .91, .5, .5, .06, S), bx(.7, 1.9, .87, .32, .32, .08, 0xe04a3a), bx(.7, 1.5, .87, .32, .32, .08, 0xf6e04a), bx(.7, 1.1, .87, .32, .32, .08, 0x4fc85a),
-    bx(0, 1.6, -.9, 1.2, 1.4, .2, S)], matSiren, 0, 3.4, 0);
-  const arm = () => [bx(0, 0, 0, .7, .7, .8, K), bx(0, -1.2, 0, .5, 2, .5, S), bx(0, -2.3, 0, .7, .3, .7, K), bx(0, -2.6, 0, .9, .4, .9, O), bx(0, -2.95, 0, 1.25, .35, 1.25, O), bx(0, -3.25, 0, 1.6, .3, 1.6, W1), bx(0, -3.42, 0, 1.3, .06, 1.3, K)];
-  const arms = [part(arm(), matSiren, -1.85, 5.9, 0), part(arm(), matSiren, 1.85, 5.9, 0)];
-  const head = part([bx(0, .15, 0, .7, .4, .7, S), bx(0, .75, 0, 2.1, .9, 1.6, S), bx(0, .42, .82, .9, .1, .06, K), bx(-.42, .36 + .14, .82, .1, .12, .06, K), bx(.42, .36 + .14, .82, .1, .12, .06, K), bx(0, 1.23, 0, 1.9, .12, 1.5, K)], matSiren, 0, 6.4, 0);
-  head.add(new THREE.Mesh(geoFrom([bx(-.5, .85, .82, .62, .56, .06, 0xffffff), bx(.5, .85, .82, .62, .56, .06, 0xffffff), bx(-.44, .83, .86, .26, .3, .06, 0x1b1b1b), bx(.56 - .12, .83, .86, .26, .3, .06, 0x1b1b1b)]), matGlowSpots));
-  const dome = new THREE.Group(); dome.position.set(0, 1.3, 0); head.add(dome);
-  dome.add(new THREE.Mesh(geoFrom([bx(-.42, .32, 0, .8, .64, 1.1, 0xff4040), bx(-.3, .68, 0, .5, .12, .7, 0xff7070)]), smatRed), new THREE.Mesh(geoFrom([bx(.42, .32, 0, .8, .64, 1.1, 0x4a7bff), bx(.3, .68, 0, .5, .12, .7, 0x7aa0ff)]), smatBlue));
+  const RUST = [0x8a5a40, 0x7c4e38, 0x966548, 0x6f4532, 0x9c6e52, 0x84543a], DK = 0x4a2c22, K = 0x1f2428, IRON = 0x6a6460, BONE = 0xf0e2c4;
+  let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, col = () => RUST[(rnd() * RUST.length) | 0];
+  // a bone: its long side is cut into short pieces of slightly different rust, two strips wide
+  const bone = (x, y, z, w, h, d) => {
+    const o = [], up = h >= w, L = up ? h : w, n = Math.max(1, Math.round(L / .34));
+    for (let i = 0; i < n; i++) {
+      const c = -L / 2 + L * (i + .5) / n;
+      for (const k of [-1, 1]) o.push(up ? bx(x + k * w / 4, y + c, z, w / 2, L / n, d, col()) : bx(x + c, y + k * h / 4, z, L / n, h / 2, d, col()));
+    }
+    return o;
+  };
+  const cable = pts => { const o = []; for (let i = 1; i < pts.length; i++) { const [a, b, c] = pts[i - 1], [d, e, f] = pts[i], n = Math.ceil(Math.hypot(d - a, e - b, f - c) / .13); for (let j = 0; j <= n; j++) { const t = j / n; o.push(bx(a + (d - a) * t, b + (e - b) * t, c + (f - c) * t, .1, .15, .1, K)); } } return o; };
+  const leg = () => [...bone(0, -1, 0, .44, 2, .46), bx(0, -2.05, .03, .52, .34, .56, DK), ...bone(0, -3.05, 0, .36, 1.8, .38), bx(0, -2.95, .2, .1, 1.3, .06, DK),
+    ...bone(0, -4.05, .18, .56, .3, .9), ...[-.2, 0, .2].flatMap(x => [bx(x, -4.12, .74, .14, .16, .3, col()), bx(x, -4.16, .92, .1, .08, .1, DK)])];
+  const legs = [part(leg(), matSiren, -.5, 4.2, 0), part(leg(), matSiren, .5, 4.2, 0)];
+  const ribs = []; // hoops around a dark hollow, narrower towards the belly
+  for (let i = 0; i < 6; i++) {
+    const w = 1.95 - i * .13, y = 2.75 - i * .27;
+    for (const k of [-1, 1]) ribs.push(...bone(k * (w / 4 + .06), y - .03, .44, w / 2 - .12, .14, .14), bx(k * w / 2, y, 0, .14, .14, .94, col()), ...bone(k * (w / 4 + .04), y + .04, -.44, w / 2 - .08, .14, .14));
+  }
+  part([...bone(0, .05, 0, 1.45, .4, .7), bx(-.62, .32, 0, .3, .3, .55, col()), bx(.62, .32, 0, .3, .3, .55, col()), // hips
+    ...bone(0, 1.7, -.34, .3, 3, .28), ...bone(0, 2.1, .46, .24, 1.5, .16), ...ribs, bx(0, 2.1, -.05, 1.1, 1.5, .5, 0x2a1a16),
+    ...bone(0, 3.05, 0, 2.5, .3, .8), ...bone(0, 3.3, -.05, 1.1, .24, .6),
+    ...cable([[-.3, 1.5, .3], [-.42, .95, .36], [-.12, .6, .34], [-.25, .25, .38]]), ...cable([[.3, 1.4, .3], [.2, .9, .42], [.42, .5, .36], [.3, .2, .38]]), ...cable([[.1, 1.4, .1], [0, .8, .25], [.1, .3, .3]]),
+    ...cable([[-.5, 3, -.5], [-.35, 2.2, -.62], [-.5, 1.4, -.55], [-.2, .5, -.45]])], matSiren, 0, 4.2, 0);
+  const arm = k => [bx(0, 0, 0, .52, .5, .56, DK), ...bone(0, -1, 0, .34, 1.7, .36), bx(0, -1.95, 0, .42, .32, .46, DK), ...bone(0, -3, .04, .3, 1.9, .32), bx(k * .16, -2.9, .04, .06, 1.3, .1, K),
+    ...bone(0, -4.12, .06, .3, .44, .52), ...[-.2, -.02, .16].flatMap(z => [bx(0, -4.55, z + .08, .13, .5, .12, col()), bx(-k * .07, -4.95, z + .12, .11, .36, .1, col()), bx(-k * .12, -5.16, z + .14, .08, .12, .08, DK)]),
+    bx(-k * .2, -4.4, .32, .12, .42, .12, col())];
+  const arms = [part(arm(-1), matSiren, -1.42, 7.2, 0), part(arm(1), matSiren, 1.42, 7.2, 0)];
+  // head: neck pipe, a horn that widens to the front in square steps, and the mouth inside it
+  const horn = [[-.35, .5, IRON], [-.08, .72, RUST[1]], [.18, .98, RUST[0]], [.44, 1.28, RUST[2]], [.7, 1.6, RUST[1]]].map(([z, w, c]) => bx(0, .95, z, w, w * .86, .28, c));
+  const rim = [bx(0, 1.72, .92, 1.86, .16, .2, IRON), bx(0, .18, .92, 1.86, .16, .2, IRON), bx(-.86, .95, .92, .16, 1.42, .2, IRON), bx(.86, .95, .92, .16, 1.42, .2, IRON), bx(-.7, 1.72, .93, .3, .17, .2, 0xa8623a), bx(.86, .5, .93, .17, .4, .2, 0xa8623a)];
+  const mouth = [bx(0, .95, .85, 1.5, 1.34, .04, 0x8a3038), bx(0, .95, .88, 1.16, .84, .04, 0x1a0608), ...[-.45, -.15, .15, .45].flatMap((x, i) => [bx(x, 1.36 - (i % 2) * .03, .93, .2, .3 + (i % 2) * .08, .08, BONE), bx(x, .52 + (i % 2) * .03, .93, .2, .26 + (i % 2) * .08, .08, BONE)])];
+  const head = part([...bone(0, .02, -.2, .3, 1.1, .3), ...horn, ...rim, ...mouth,
+    ...bone(-.5, 1.86, .1, .12, .8, .12), ...bone(.5, 1.96, .1, .12, 1, .12), bx(-.5, 2.28, .1, .5, .1, .5, IRON), bx(.5, 2.48, .1, .5, .1, .5, IRON), // lamp stalks
+    ...cable([[-.3, .8, -.35], [-.75, .3, -.3], [-.6, -.3, -.25]]), ...cable([[.3, .8, -.35], [.7, .4, -.35], [.5, -.3, -.25]]), ...cable([[0, 1.2, -.5], [.15, .5, -.62], [0, -.3, -.4]])], matSiren, 0, 7.75, 0);
+  const dome = new THREE.Group(); head.add(dome);
+  dome.add(new THREE.Mesh(geoFrom([bx(-.5, 2.54, .1, .4, .42, .4, 0xff4040), bx(-.5, 2.78, .1, .26, .08, .26, 0xff7070)]), smatRed), new THREE.Mesh(geoFrom([bx(.5, 2.74, .1, .4, .42, .4, 0x4a7bff), bx(.5, 2.98, .1, .26, .08, .26, 0x7aa0ff)]), smatBlue));
+  // the body is thin, so an unseen box makes it easy for small fingers to tap
+  const tap = new THREE.Mesh(new THREE.BoxGeometry(3, 10.2, 1.3), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })); tap.position.y = 5.1; g.add(tap);
+  g.scale.setScalar(.84); // about 9 blocks tall with the lamps, close to 5 zombies
   return { g, legs, arms, head, dome };
 }
 function addSiren() {
@@ -1058,7 +1088,7 @@ function sirenArrive(m) {
 function clearBody(m) { // off the road it pushes straight through walls
   let n = 0;
   const X = Math.floor(m.pos.x), Z = Math.floor(m.pos.z), Y = LANDS.CITY.y + 1;
-  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let y = Y; y < Y + 8; y++) {
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let y = Y; y < Y + 9; y++) {
     const id = get(X + dx, y, Z + dz); if (!id || id === B.water || BL[id].unbreak) continue;
     if (n++ < 6) burst(X + dx + .5, y + .5, Z + dz + .5, blockColor(id), 4, 3, .3, 4, 12, .9);
     setBlock(X + dx, y, Z + dz, 0);
@@ -1108,7 +1138,7 @@ function tapSiren(m) {
   if (cur() === B.tnt && has(B.tnt)) { if (m.bomb > 0) return; useItem(B.tnt); m.bomb = 2; sfx.place(B.tnt); toast('🧨 다이너마이트를 붙였어요! 2초 뒤 펑! 도망가요!', 1800); return; }
   const id = cur(); sfx.swing(); hitSiren(m, id && BL[id].tool === 'sword' ? 1 : .5);
 }
-function sirenBox(m, p) { return m.gone <= 0 && Math.abs(p.x - m.pos.x) < 1.9 && Math.abs(p.z - m.pos.z) < 1.9 && p.y > m.pos.y && p.y < m.pos.y + 8.5; }
+function sirenBox(m, p) { return m.gone <= 0 && Math.abs(p.x - m.pos.x) < 1.9 && Math.abs(p.z - m.pos.z) < 1.9 && p.y > m.pos.y && p.y < m.pos.y + 9; }
 function updateSiren(m, dt, t) {
   const C = LANDS.CITY, pp = player.pos, near = LANDS.inCity(pp.x, pp.z, 40);
   if (m.gone > 0) { if (near) m.gone -= dt; if (m.gone <= 0) sirenArrive(m); return; }
