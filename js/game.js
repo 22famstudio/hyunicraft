@@ -64,10 +64,10 @@ class MB {
       this.p.push(q[k * 3], q[k * 3 + 1], q[k * 3 + 2]); this.u.push(uv[k * 2], uv[k * 2 + 1]); this.c.push(r, g, b); this.g.push(gl[k]);
     }
   }
-  box(x0, y0, z0, x1, y1, z1, col, tile) {
+  box(x0, y0, z0, x1, y1, z1, col, tile, own = 0) {
     for (const F of FACES) {
       const [uw, vh] = F.uv(x1 - x0, y1 - y0, z1 - z0);
-      this.quad(F.c(x0, y0, z0, x1, y1, z1), col, F.s, tile, uw, vh);
+      this.quad(F.c(x0, y0, z0, x1, y1, z1), col, own ? Math.max(F.s, .9) : F.s, tile, uw, vh, own);
     }
   }
   geometry() {
@@ -115,7 +115,7 @@ function emitBlock(mb, mw, id, x, y, z, nb) {
     }
   } else {
     const boxes = o.door ? doorBoxes(o, nb) : o.boxes;
-    for (const bx of boxes) mb.box(x + bx[0], y + bx[1], z + bx[2], x + bx[3], y + bx[4], z + bx[5], bx[6], bx[7]);
+    for (const bx of boxes) mb.box(x + bx[0], y + bx[1], z + bx[2], x + bx[3], y + bx[4], z + bx[5], bx[6], bx[7], bx[8]);
   }
 }
 
@@ -264,8 +264,8 @@ function setBlock(x, y, z, id, record = true) {
   const key = x + ',' + y + ',' + z;
   if (old && BL[old].light) { lights.delete(key); markArea(x, z, BL[old].light + 1); }
   if (id && BL[id].light) { lights.set(key, [x + .5, y + .5, z + .5, BL[id].light]); markArea(x, z, BL[id].light + 1); }
-  if (old === B.turret) removeTurret(key);
-  if (id === B.turret) addTurret(x, y, z);
+  if (old && BL[old].turret) removeTurret(key);
+  if (id && BL[id].turret) addTurret(x, y, z, id);
   if (record) edits.set(i, id);
   markDirty(x, z);
   if (mmReady) mmSet(x, z);
@@ -515,6 +515,7 @@ function noiseSfx(d, v = 0.25, freq = 1200) {
 function matOf(id) {
   const o = BL[id]; if (!o) return 'soft'; const k = o.key;
   if (id === B.water) return 'water';
+  if (o.snd) return o.snd;
   if (o.plant || k.includes('leaves') || k === 'tallgrass') return 'plant';
   if (k === 'glass' || k.includes('ice') || k.includes('gem') || k === 'sealantern' || k === 'glowblock') return 'glass';
   if (o.furn || o.door || k.includes('log') || k.includes('planks') || ['chair', 'table', 'hay', 'cactus', 'pumpkin', 'melon', 'torch', 'turret', 'tnt'].includes(k)) return 'wood';
@@ -558,6 +559,15 @@ const sfx = {
   crumble() { noiseSfx(0.5, 0.35, 900); tone(90, 0.3, 'square', 0.07, 45); },
   sizzle() { noiseSfx(0.7, 0.3, 5200); },
   fuse() { noiseSfx(0.08, 0.08, 4000); },
+  freeze() { tone(1900, 0.25, 'sine', 0.1, 900); tone(2600, 0.18, 'sine', 0.06, 1500); },
+  fire() { noiseSfx(0.35, 0.22, 1800); tone(240, 0.25, 'sawtooth', 0.05, 90); },
+  slam() { noiseSfx(0.4, 0.5, 420); tone(95, 0.35, 'sine', 0.35, 40); },
+  throwIt() { tone(300, 0.14, 'sine', 0.14, 620); },
+  laser() { tone(1900, 0.16, 'sawtooth', 0.05, 300); },
+  horn() { tone(330, 0.55, 'sawtooth', 0.13, 390); tone(495, 0.55, 'sawtooth', 0.08, 585); noiseSfx(0.4, 0.12, 1600); },
+  boing() { tone(170, 0.28, 'sine', 0.25, 560); },
+  drink() { [420, 360, 420, 360].forEach((f, i) => setTimeout(() => tone(f, 0.09, 'sine', 0.2, f * .7), i * 130)); },
+  arcade() { [660, 880, 660, 990, 1320].forEach((f, i) => setTimeout(() => tone(f, 0.09, 'square', 0.06), i * 90)); },
   day() { [392, 523, 659].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.12), i * 150)); },
   night() { [330, 262, 196].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'triangle', 0.12), i * 200)); },
 };
@@ -672,7 +682,7 @@ class Mob {
     const M = MOB[type]; this.type = type; this.M = M;
     this.pos = new V3(x, y, z); this.vel = new V3(); this.yaw = rand() * Math.PI * 2;
     this.w = M.w; this.h = M.h; this.hp = M.hp || 1; this.timer = rand() * 3; this.walking = false; this.hurtT = 0;
-    this.onGround = false; this.inWater = false; this.hop = 0; this.attackT = 0; this.sheared = 0; this.burn = 0; this.angry = 0;
+    this.onGround = false; this.inWater = false; this.hop = 0; this.attackT = 0; this.sheared = 0; this.burn = 0; this.angry = 0; this.fireT = this.fireTick = this.iceT = this.loot = 0;
     this.mat = M.hostile ? matMob.clone() : matMob;
     if (M.hostile) tinted.push(this.mat);
     this.mesh = new THREE.Group(); this.mesh.add(new THREE.Mesh(mobGeo(type), this.mat));
@@ -689,6 +699,17 @@ class Mob {
     this.mesh.visible = !far; if (far && !M.hostile) return;
     if (this.hurtT > 0) { this.hurtT -= dt; this.mat.color.setRGB(1, .3, .3); }
     if (M.sea) return this.updateSea(dt, t);
+    if (this.fireT > 0) { // on fire: loses half a heart twice a second
+      this.fireT -= dt; this.fireTick -= dt;
+      if (rand() < dt * 22) burst(this.pos.x, this.pos.y + rand() * this.h, this.pos.z, rand() < .5 ? 0xff7a1e : 0xffd040, 1, .5, .2, 2.5, -1, .5);
+      if (this.fireTick <= 0) { this.fireTick = .5; this.hp -= .5; if (this.hp <= 0) { beatZombie(this, this.loot); return; } }
+    }
+    if (this.iceT > 0 && isNight()) { // frozen stiff: no steps, no bites, and the fuse of a 크립펑펑이 waits too
+      this.iceT -= dt; if (this.hurtT <= 0) this.mat.color.setRGB(.55, .95, 1.7);
+      if (this.iceT <= 0) burst(this.pos.x, this.pos.y + 1, this.pos.z, 0xd8f0ff, 10, 2, .14, 2);
+      physics(this, dt); this.vel.x *= Math.pow(.02, dt); this.vel.z *= Math.pow(.02, dt);
+      this.mesh.position.copy(this.pos); return;
+    }
     let speed = 0;
     if (M.hostile) {
       const dx = player.pos.x - this.pos.x, dz = player.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
@@ -1136,7 +1157,7 @@ function tapSiren(m) {
   const d = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z);
   if (d > 6.5) { toast(josa(SIREN_NAME, '은', '는') + ' 먼저 건드리지 않으면 착해요! 멀리서 구경해요 👀', 1800); return; }
   if (cur() === B.tnt && has(B.tnt)) { if (m.bomb > 0) return; useItem(B.tnt); m.bomb = 2; sfx.place(B.tnt); toast('🧨 다이너마이트를 붙였어요! 2초 뒤 펑! 도망가요!', 1800); return; }
-  const id = cur(); sfx.swing(); hitSiren(m, id && BL[id].tool === 'sword' ? 1 : .5);
+  const id = cur(); sfx.swing(); if (id && BL[id].slam) sfx.slam(); hitSiren(m, id && BL[id].tool === 'sword' ? BL[id].dmg || 1 : .5);
 }
 function sirenBox(m, p) { return m.gone <= 0 && Math.abs(p.x - m.pos.x) < 1.9 && Math.abs(p.z - m.pos.z) < 1.9 && p.y > m.pos.y && p.y < m.pos.y + 9; }
 function updateSiren(m, dt, t) {
@@ -1332,12 +1353,20 @@ function updateZombieSpawns(dt) {
     return;
   }
 }
-function damageZombie(m, dmg, fx, fz) {
-  m.hp -= dmg; m.hurtT = 0.25; sfx.hit();
+function beatZombie(m, loot) {
+  poof(m, 0x6abf5a); m.remove(); sfx.pop();
+  if (loot) addItem(loot);
+  toast(josa(m.M.name, '을', '를') + ' 물리쳤어요! ⭐' + (loot ? ' ' + BL[loot].name + ' 1개!' : ''), 1500);
+}
+function damageZombie(m, dmg, fx, fz, eff = {}) { // eff: burn / freeze in seconds, loot = item for the win
+  if (!mobs.includes(m)) return;
+  m.hp -= dmg; m.hurtT = 0.25; sfx.hit(); m.loot = eff.loot || 0;
+  if (eff.burn) { m.fireT = eff.burn; m.fireTick = .5; m.iceT = 0; sfx.fire(); }
+  if (eff.freeze) { m.iceT = eff.freeze; m.fireT = 0; sfx.freeze(); }
   const l = Math.hypot(fx, fz) || 1;
   m.vel.x = fx / l * 9; m.vel.z = fz / l * 9; m.vel.y = 5;
   const c = m.center(); burst(c.x, c.y, c.z, 0xff4040, 6, 2, .12, 2);
-  if (m.hp <= 0) { poof(m, 0x6abf5a); m.remove(); toast(m.M.name + '를 물리쳤어요! ⭐', 1500); sfx.pop(); }
+  if (m.hp <= 0) beatZombie(m, m.loot);
 }
 function creepBoom(m) {
   const c = m.center(); m.remove();
@@ -1353,12 +1382,31 @@ function creepBoom(m) {
 
 // ================================================================ PROJECTILES + TURRETS
 const projs = [];
-const arrowGeo = new THREE.BoxGeometry(.06, .06, .7), boltGeo = new THREE.BoxGeometry(.16, .16, .16);
-const arrowMat = new THREE.MeshBasicMaterial({ color: 0x8a5a30 }), boltMat = new THREE.MeshBasicMaterial({ color: 0xffe040 });
+const arrowGeo = new THREE.BoxGeometry(.06, .06, .7), boltGeo = new THREE.BoxGeometry(.16, .16, .16), ballGeo = new THREE.BoxGeometry(.3, .3, .3), beamGeo = new THREE.BoxGeometry(.07, .07, 1.6);
+// g = how fast it falls, stick = stays in the wall, siren = can hit 왱왱이, trail = sparks behind it
+const SHOTS = {
+  arrow: { geo: arrowGeo, col: 0x8a5a30, g: 9, dmg: 2, stick: true, siren: true },
+  fire: { geo: arrowGeo, col: 0xff7a1e, g: 9, dmg: 2, burn: 3, stick: true, siren: true, trail: 0xffa030 },
+  ice: { geo: arrowGeo, col: 0x8adcff, g: 9, dmg: 1, freeze: 4, stick: true, siren: true, trail: 0xd8f0ff },
+  gem: { geo: arrowGeo, col: 0x5af0f0, g: 7, dmg: 2, stick: true, siren: true },
+  snow: { geo: ballGeo, col: 0xf6faff, g: 13, dmg: .5, freeze: 1.5, siren: true, puff: 0xffffff },
+  bomb: { geo: ballGeo, col: 0xff5a1e, g: 14, dmg: 0, boom: true, siren: true, trail: 0xffa030 },
+  bolt: { geo: boltGeo, col: 0xffe040, g: 0, dmg: 1, puff: 0xffe040 },
+  firebolt: { geo: boltGeo, col: 0xff7a1e, g: 0, dmg: 1, burn: 2, puff: 0xff7a1e, trail: 0xffa030 },
+  icebolt: { geo: boltGeo, col: 0xa8e4ff, g: 0, dmg: .5, freeze: 2.5, puff: 0xd8f0ff },
+  laser: { geo: beamGeo, col: 0x6af0f0, g: 0, dmg: 2, puff: 0x6af0f0 },
+};
+for (const k in SHOTS) SHOTS[k].mat = new THREE.MeshBasicMaterial({ color: SHOTS[k].col });
 function shoot(from, dir, speed, kind) {
-  const mesh = new THREE.Mesh(kind === 'arrow' ? arrowGeo : boltGeo, kind === 'arrow' ? arrowMat : boltMat);
+  const S = SHOTS[kind], mesh = new THREE.Mesh(S.geo, S.mat);
   mesh.position.copy(from); scene.add(mesh);
-  projs.push({ pos: from.clone(), vel: dir.clone().normalize().multiplyScalar(speed), mesh, kind, life: 4, stuck: false, g: kind === 'arrow' ? 9 : 0, dmg: kind === 'arrow' ? 2 : 1 });
+  projs.push({ pos: from.clone(), vel: dir.clone().normalize().multiplyScalar(speed), mesh, kind, S, life: 4, stuck: false, g: S.g, dmg: S.dmg });
+}
+function lavaBoom(c) { // splash of lava: hurts monsters only, never blocks, animals or you
+  burst(c.x, c.y, c.z, 0xff7a1e, 34, 6, .3, 6, 9, .9); burst(c.x, c.y, c.z, 0xffd040, 18, 4, .2, 6, 9, .8); burst(c.x, c.y, c.z, 0x4a4448, 12, 3, .35, 4, 2, 1.2);
+  sfx.boom(); const pd = player.pos.distanceTo(c); if (pd < 16) shake = Math.max(shake, .3 * (1 - pd / 16));
+  for (const m of mobs.slice()) if (m.M.hostile && m.center().distanceTo(c) < 4) damageZombie(m, 2, m.pos.x - c.x, m.pos.z - c.z, { burn: 3 });
+  const g = sirenOut(); if (g && Math.hypot(g.pos.x - c.x, g.pos.z - c.z) < 4.5 && c.y < g.pos.y + 11) hitSiren(g, 4);
 }
 function updateProjectiles(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
@@ -1370,35 +1418,38 @@ function updateProjectiles(dt) {
         for (const m of mobs) {
           if (!m.M.hostile) continue;
           if (Math.abs(p.pos.x - m.pos.x) < m.w + .25 && Math.abs(p.pos.z - m.pos.z) < m.w + .25 && p.pos.y > m.pos.y - .1 && p.pos.y < m.pos.y + m.h + .1) {
-            damageZombie(m, p.dmg, p.vel.x, p.vel.z); dead = true; break;
+            if (p.S.boom) lavaBoom(p.pos.clone()); else damageZombie(m, p.dmg, p.vel.x, p.vel.z, p.S);
+            dead = true; break;
           }
         }
-        if (!dead && p.kind === 'arrow') { const g = sirenOut(); if (g && sirenBox(g, p.pos)) { hitSiren(g, p.dmg); dead = true; } }
+        if (!dead && p.S.siren) { const g = sirenOut(); if (g && sirenBox(g, p.pos)) { if (p.S.boom) lavaBoom(p.pos.clone()); else hitSiren(g, p.dmg); dead = true; } }
         if (dead) break;
         const id = get(Math.floor(p.pos.x), Math.floor(p.pos.y), Math.floor(p.pos.z));
         if (isSolid(id) || (id && id !== B.water && BL[id].shape === 'cube')) {
-          if (p.kind === 'arrow') { p.stuck = true; p.life = 2.5; } else { burst(p.pos.x, p.pos.y, p.pos.z, 0xffe040, 4, 1, .08, 1); dead = true; }
+          if (p.S.stick) { p.stuck = true; p.life = 2.5; } else { if (p.S.boom) lavaBoom(p.pos.clone()); else burst(p.pos.x, p.pos.y, p.pos.z, p.S.puff, 6, 1, .1, 1); dead = true; }
           break;
         }
       }
+      if (!dead && !p.stuck && p.S.trail && rand() < dt * 40) burst(p.pos.x, p.pos.y, p.pos.z, p.S.trail, 1, .3, .12, .5, 1, .4);
       if (!dead && !p.stuck) { p.mesh.position.copy(p.pos); p.mesh.lookAt(_p.copy(p.pos).add(p.vel)); }
     }
     if (dead) { scene.remove(p.mesh); projs.splice(i, 1); }
   }
 }
 const turrets = new Map();
-let turretGeo = null;
-function addTurret(x, y, z) {
-  if (!turretGeo) turretGeo = geoFrom([[-.25, -.15, -.25, .25, .2, .25, 0x6a7a80], [-.06, -.05, .25, .06, .07, .75, 0x222222], [-.1, .08, .24, .1, .14, .26, 0xff3030], [-.26, -.03, -.2, .26, .03, .2, 0xffc020]]);
-  const head = new THREE.Mesh(turretGeo, matMob); head.position.set(x + .5, y + .78, z + .5); scene.add(head);
-  turrets.set(x + ',' + y + ',' + z, { x, y, z, head, cd: 0, yaw: 0 });
+const turretGeo = {};
+function addTurret(x, y, z, id) {
+  const K = BL[id].turret;
+  if (!turretGeo[id]) turretGeo[id] = geoFrom([[-.25, -.15, -.25, .25, .2, .25, K.head], [-.06, -.05, .25, .06, .07, .75, 0x222222], [-.1, .08, .24, .1, .14, .26, K.eye], [-.26, -.03, -.2, .26, .03, .2, K.ring]]);
+  const head = new THREE.Mesh(turretGeo[id], matMob); head.position.set(x + .5, y + .78, z + .5); scene.add(head);
+  turrets.set(x + ',' + y + ',' + z, { x, y, z, K, head, cd: 0, yaw: 0 });
 }
 function removeTurret(key) { const t = turrets.get(key); if (t) { scene.remove(t.head); turrets.delete(key); } }
 function updateTurrets(dt) {
   for (const t of turrets.values()) {
-    t.cd -= dt; let best = null, bd = 16;
+    t.cd -= dt; let best = null, bd = t.K.range;
     const hp = t.head.position;
-    for (const m of mobs) { if (!m.M.hostile) continue; const d = m.center().distanceTo(hp); if (d < bd) { bd = d; best = m; } }
+    for (const m of mobs) { if (!m.M.hostile) continue; if (t.K.shot === 'icebolt' && m.iceT > .4) continue; const d = m.center().distanceTo(hp); if (d < bd) { bd = d; best = m; } }
     if (best) {
       const c = best.center(); const dir = c.clone().sub(hp);
       const want = Math.atan2(dir.x, dir.z); let dy = want - t.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); t.yaw += dy * Math.min(1, dt * 8);
@@ -1407,11 +1458,50 @@ function updateTurrets(dt) {
         dir.normalize();
         const from = hp.clone().addScaledVector(dir, .7);
         const block = voxelRay(from, dir, bd);
-        if (!block || block.t > bd - .8) { shoot(from, dir, 24, 'bolt'); sfx.zap(); t.cd = .7; } else t.cd = .3;
+        if (!block || block.t > bd - .8) { shoot(from, dir, t.K.shot === 'laser' ? 44 : 24, t.K.shot); t.K.shot === 'laser' ? sfx.laser() : sfx.zap(); t.cd = t.K.cd; } else t.cd = .3;
       }
     } else { t.yaw += dt * .6; t.head.rotation.y = t.yaw; }
   }
 }
+
+// ================================================================ SPECIAL WEAPONS + FURNITURE YOU CAN USE
+function slam(m, w) { // hammer: a shock wave around the monster that was hit
+  const c = m.center(); sfx.slam(); shake = Math.max(shake, .22);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; burst(c.x + Math.cos(a) * 1.6, m.pos.y + .2, c.z + Math.sin(a) * 1.6, i % 2 ? 0x8a848e : 0xff8a20, 2, 1.5, .2, 3, 9, .6); }
+  for (const o of mobs.slice()) if (o !== m && o.M.hostile && o.center().distanceTo(c) < w.slam) damageZombie(o, w.dmg, o.pos.x - player.pos.x, o.pos.z - player.pos.z);
+}
+let hornT = 0, treatT = 0, tuneT = 0; // seconds until it works again
+function blowHorn() {
+  if (hornT > 0) return;
+  hornT = 1.5; sfx.horn(); let n = 0;
+  const p = player.pos, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  for (let i = 1; i < 7; i++) burst(p.x + fx * i * 1.3, p.y + 1.4, p.z + fz * i * 1.3, i % 2 ? 0xfff0a0 : 0xffffff, 4, i * .5, .16, 1.5, 0, .5);
+  for (const m of mobs) {
+    if (!m.M.hostile) continue;
+    const dx = m.pos.x - p.x, dz = m.pos.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 11) continue;
+    m.vel.x = dx / d * 24; m.vel.z = dz / d * 24; m.vel.y = 7; m.hurtT = .2; n++;
+    if (m.fuse > 0) { m.fuse = 0; m.mesh.scale.setScalar(1); }
+  }
+  const g = sirenOut();
+  if (g && g.angry > 0 && Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < 16) { g.angry = 0; g.to = null; g.smashT = 8; toast('📣 와아! ' + josa(SIREN_NAME, '이', '가') + ' 깜짝 놀라 진정했어요 😌', 2200); }
+  else toast(n ? '📣 와아! 괴물 ' + n + '마리가 날아갔어요!' : '📣 와아아!', 1200);
+}
+const TUNE = [523, 0, 659, 784, 659, 0, 587, 698, 880, 0, 784, 659, 523, 587, 659, 0, 784, 784, 880, 988, 1046];
+function useFurniture(h, kind) {
+  const x = h.x + .5, y = h.y + .7, z = h.z + .5;
+  if (kind === 'soda' || kind === 'spa') {
+    if (treatT > 0) { toast(kind === 'soda' ? '🥤 음료수를 차갑게 만드는 중이에요! ' + Math.ceil(treatT) + '초만 기다려요' : '♨️ 물을 데우는 중이에요! ' + Math.ceil(treatT) + '초만 기다려요', 1300); tone(200, .1, 'square', .05); return; }
+    treatT = 15; player.hp = Math.min(10, player.hp + 3); sfx[kind === 'soda' ? 'drink' : 'splash'](); burst(x, y + .4, z, kind === 'soda' ? 0xff6fa8 : 0xf4fbff, 12, 1, .16, 2.5, 1, 1);
+    toast(kind === 'soda' ? '🥤 꿀꺽꿀꺽! 하트가 찼어요 ❤️' : '♨️ 아~ 따뜻해! 하트가 찼어요 ❤️', 1600);
+  } else if (kind === 'arcade') {
+    if (tuneT > 0) return; tuneT = 1; sfx.arcade(); burst(x, y, z, 0xffe040, 10, 1.5, .12, 3);
+    toast('🕹️ 삐용삐용! ' + (1 + ((rand() * 99) | 0)) * 10 + '점! ' + ['잘했어요 👏', '최고예요 🏆', '와, 멋져요 ⭐'][(rand() * 3) | 0], 1600);
+  } else if (kind === 'music') {
+    if (tuneT > 0) return; tuneT = TUNE.length * .17 + .2; toast('🎵 신나는 노래!', 1500);
+    TUNE.forEach((f, i) => setTimeout(() => { if (f) tone(f, .2, 'triangle', .16); if (i % 4 === 0) tone(f ? f / 4 : 131, .16, 'sine', .22, 60); if (i % 2 === 0) burst(x, y + .5, z, [0xff5a8a, 0xffd040, 0x5ad0ff, 0x6af08a][(i / 2) % 4], 2, .8, .14, 3, 1.5, .9); }, i * 170));
+  }
+}
+function updateGear(dt) { hornT -= dt; treatT -= dt; tuneT -= dt; }
 
 // ================================================================ ICONS + HELD ITEM
 const ICON = {};
@@ -1429,7 +1519,7 @@ function itemGeo(id) {
   const mb = new MB();
   emitBlock(mb, mb, id, -.5, -.5, -.5, () => 0);
   if (o.door) emitBlock(mb, mb, id + 1, -.5, .5, -.5, () => 0);
-  if (o.iconBoxes) for (const q of o.iconBoxes) mb.box(q[0] - .5, q[1] - .5, q[2] - .5, q[3] - .5, q[4] - .5, q[5] - .5, q[6], q[7]);
+  if (o.iconBoxes) for (const q of o.iconBoxes) mb.box(q[0] - .5, q[1] - .5, q[2] - .5, q[3] - .5, q[4] - .5, q[5] - .5, q[6], q[7], q[8]);
   return (itemGeoCache[id] = mb.geometry());
 }
 function buildIcons() {
@@ -1443,6 +1533,9 @@ function buildIcons() {
   for (const id of ITEMS) {
     const mesh = new THREE.Mesh(itemGeo(id), mat); sc.add(mesh);
     if (BL[id].door) { mesh.scale.setScalar(0.6); mesh.position.y = -0.3; }
+    const tl = BL[id].tool;
+    if (tl === 'sword' || tl === 'bow') { mesh.quaternion.copy(cam.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.25, tl === 'bow' ? .3 : -.35, -.7))); mesh.scale.setScalar(1.75); } // big and slanted, easy to tell apart
+    else if (BL[id].shape === 'item' && !BL[id].animal && tl !== 'boat') mesh.scale.setScalar(1.4);
     r2.render(sc, cam); ICON[id] = cv.toDataURL();
     sc.remove(mesh);
   }
@@ -1459,6 +1552,7 @@ function poseItem(id) {
   if (!heldMesh) return; const o = BL[id];
   if (o.tool === 'sword') { heldMesh.scale.setScalar(.42); heldMesh.rotation.set(-1.05, 0, 0); heldMesh.position.set(0, .2, -.08); }
   else if (o.tool === 'bow') { heldMesh.scale.setScalar(.45); heldMesh.rotation.set(-.1, -1.5, .2); heldMesh.position.set(-.04, .08, 0); }
+  else if (o.tool === 'horn') { heldMesh.scale.setScalar(.44); heldMesh.rotation.set(.1, Math.PI, 0); heldMesh.position.set(0, .16, -.05); }
   else if (o.animal) { heldMesh.scale.setScalar(.4); heldMesh.rotation.set(0, 1.3, 0); heldMesh.position.set(0, .14, 0); }
   else if (o.shape === 'cube' || o.shape === 'water') { heldMesh.scale.setScalar(.16); heldMesh.rotation.set(0, .78, 0); heldMesh.position.set(0, .1, -.04); }
   else { heldMesh.scale.setScalar(.36); heldMesh.rotation.set(0, .6, 0); heldMesh.position.set(0, .15, 0); }
@@ -1555,6 +1649,9 @@ const HELP = [
   ['🏜️', '사막: 모래, 사암, 선인장, 붉은 흙벽'], ['🐠', '바다: 산호, 바다돌, 바다 등불'],
   ['🌙', '밤에는 좀비가 나와요! 집 안에 숨어요'], ['🗡️', '나무 검으로 좀비를 4번 치면 물리쳐요 (맨손은 8번)'], ['💥', '크립펑펑이는 가까이 오면 깜빡이다 2초 뒤 펑! 얼른 멀리 도망가요 (블록은 안 부서져요)'],
   ['🏹', '활을 들고 화면을 누르면 화살을 쏴요'], ['🔫', '터렛을 놓으면 좀비를 자동으로 쏴요'],
+  ['⚔️', '새 검: 철 검, 황금 검(금 1개 선물), 얼음 검(꽁꽁), 용암 검(활활), 보석 검(한 방!), 현무암 망치(쾅!)'], ['🎯', '불꽃 활, 얼음 활, 보석 활(화살 3개)은 활에 재료를 더해서 만들어요'],
+  ['☃️', '눈덩이와 용암 폭탄은 들고 화면을 누르면 던져요. 용암 폭탄은 괴물만 맞고 블록은 안 부서져요'], ['📣', '왕확성기를 누르면 괴물이 뒤로 날아가요! 화난 왱왱이도 진정해요'],
+  ['🤖', '터렛에 재료를 더하면 불꽃 터렛, 얼음 터렛, 레이저 터렛이 돼요'], ['🥤', '자판기와 돌 온천을 놓기 모드로 누르면 하트가 차요. 오락기와 스피커도 눌러 봐요!'], ['🤸', '트램펄린에 올라가면 슝! 점프를 누르고 있으면 더 높이 뛰어요'],
   ['🔥', '불빛 근처에는 좀비가 안 나와요'], ['🛏️', '침대를 누르면 잠자고 아침이 돼요'],
   ['🌊', '물속에 오래 있으면 숨(🫧)이 줄고 하트가 깎여요'], ['🐑', '양을 누르면 양털을 얻어요'],
   ['🎣', '바다 동물을 톡! 누르면 잡아서 가방에 넣어요'], ['💧', '캐기 모드로 물을 누르면 물을 퍼 담아요'],
@@ -1612,7 +1709,7 @@ function ask(text, yes) {
 }
 
 // ================================================================ INTERACTION
-const raycaster = new THREE.Raycaster();
+const raycaster = new THREE.Raycaster(), _up = new V3(0, 1, 0);
 function voxelRay(o, d, maxD, hitWater) {
   let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
   const sx = d.x > 0 ? 1 : -1, sy = d.y > 0 ? 1 : -1, sz = d.z > 0 ? 1 : -1;
@@ -1634,7 +1731,7 @@ function planAt(sx, sy, alt) {
   raycaster.setFromCamera({ x: sx / innerWidth * 2 - 1, y: -(sy / innerHeight) * 2 + 1 }, camera);
   const o = raycaster.ray.origin, d = raycaster.ray.direction;
   const item = cur(), tool = item && BL[item].tool, animal = item && BL[item].animal;
-  if (tool === 'bow' && !alt) return { k: 'bow', o: o.clone(), d: d.clone() };
+  if ((tool === 'bow' || tool === 'throw' || tool === 'horn') && !alt) return { k: tool, o: o.clone(), d: d.clone() };
   if (tool === 'boat' && !alt && !boat.on) return { k: 'boat', hit: voxelRay(o, d, 7, true) };
   const m = alt ? (mode === 'mine' ? 'place' : 'mine') : mode;
   const camWet = get(Math.floor(o.x), Math.floor(o.y), Math.floor(o.z)) === B.water;
@@ -1659,7 +1756,7 @@ function planAt(sx, sy, alt) {
 }
 function planPlace(h) {
   const o = BL[h.id];
-  if (o.bed || o.door || h.id === B.tnt) return { k: 'use', hit: h };
+  if (o.bed || o.door || o.use || h.id === B.tnt) return { k: 'use', hit: h };
   const sel = cur();
   if (!sel || !has(sel)) return { k: 'noitem', hit: h };
   if (BL[sel].shape === 'item') return { k: 'notplace', hit: h, sel };
@@ -1676,7 +1773,13 @@ function act(sx, sy, alt) {
   if (player.dead || paused) return;
   const p = planAt(sx, sy, alt);
   switch (p.k) {
-    case 'bow': doSwing('bow'); sfx.bow(); shoot(p.o.addScaledVector(p.d, .6), p.d, 34, 'arrow'); return;
+    case 'bow': {
+      const w = BL[cur()], n = w.multi || 1, from = p.o.addScaledVector(p.d, .6); doSwing('bow'); sfx.bow();
+      for (let i = 0; i < n; i++) shoot(from, p.d.clone().applyAxisAngle(_up, (i - (n - 1) / 2) * .09), 34, w.shot || 'arrow');
+      return;
+    }
+    case 'throw': { const id = cur(); if (!has(id)) return; doSwing('place'); sfx.throwIt(); shoot(p.o.addScaledVector(p.d, .6), p.d.clone().setY(p.d.y + .12), 21, BL[id].shot); return useItem(id); }
+    case 'horn': doSwing('bow'); return blowHorn();
     case 'mob':
       if (cur() === B.tnt && has(B.tnt) && p.mob.M.hostile) { doSwing('place'); return stickTnt(p.mob); }
       doSwing('mine'); sfx.swing(); return tapMob(p.mob, p.tool);
@@ -1707,7 +1810,11 @@ function releaseAnimal(hit, item) {
 }
 function tapMob(m, tool) {
   const c = m.center();
-  if (m.M.hostile) { damageZombie(m, tool === 'sword' ? 1 : .5, m.pos.x - player.pos.x, m.pos.z - player.pos.z); return; }
+  if (m.M.hostile) {
+    const w = tool === 'sword' ? BL[cur()] : null;
+    if (w && w.slam) slam(m, w);
+    damageZombie(m, w ? w.dmg || 1 : .5, m.pos.x - player.pos.x, m.pos.z - player.pos.z, w || {}); return;
+  }
   if (m.M.sea) { // catch it into the bag
     burst(c.x, c.y, c.z, 0x9ad8ff, 14, 2, .12, 3); poof(m, 0xffffff); m.remove();
     addItem(ANIMAL_ID[m.type]); sfx.pop(); sfx.splash();
@@ -1749,6 +1856,7 @@ function useBlock(h) {
   const o = BL[h.id];
   if (o.bed) return useBed(h);
   if (o.door) return toggleDoor(h);
+  if (o.use) return useFurniture(h, o.use);
   if (h.id === B.tnt) return lightTnt(h.x, h.y, h.z, 2);
 }
 function doPlace(p) {
@@ -1985,6 +2093,10 @@ function updatePlayer(dt) {
   if (hit && (f || s)) tryAutoJump(player, wx, wz);
   if (player.inWater && !wasWater && player.vel.y < -3) sfx.splash();
   if (player.pos.z > OD) touchLava();
+  if (player.onGround && !fling) { // trampoline
+    const id = get(Math.floor(player.pos.x), Math.floor(player.pos.y - .05), Math.floor(player.pos.z));
+    if (id && BL[id].bounce) { player.vel.y = jump ? 17 : 12.5; player.onGround = false; sfx.boing(); burst(player.pos.x, player.pos.y, player.pos.z, 0xfdd835, 6, 1.5, .1, 2); }
+  }
   }
   player.pos.x = clamp(player.pos.x, .4, W - .4); player.pos.z = clamp(player.pos.z, .4, D - .4);
   if (player.pos.y < -10) { player.pos.copy(spawn); player.vel.set(0, 0, 0); }
@@ -2379,6 +2491,7 @@ function frame(now) {
     updateStuck(dt);
     updateProjectiles(dt);
     updateTurrets(dt);
+    updateGear(dt);
     renderStatus();
     mmTimer -= dt; if (mmTimer <= 0) { mmTimer = 0.25; drawMinimap(); }
   }
@@ -2409,7 +2522,7 @@ requestAnimationFrame(frame);
 // debug handle for testing in a browser console
 window.HC = { get LANDS() { return LANDS; }, boat, boardBoat, leaveBoat, sirenArrive, sirenOut, hitSiren, tapSiren, findSmash, groundY, setYaw: (a, b = 0) => { yaw = a; pitch = b; }, setKey: (k, v) => { keys[k] = v; }, chunks, get player() { return player; }, get mobs() { return mobs; }, setTime: (t) => { time = t; }, noGrace: () => { zombieGrace = 0; zombieTimer = 0; },
   setBlock, get, lightTnt, B, BL, get inv() { return inv; }, get slots() { return slots; }, get turrets() { return turrets; }, zoneAt: (x, z) => zoneMap[z * W + x], addItem,
-  get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, DEEP, deepDist, updateStuck, updateTnt, regenZones, get edits() { return edits; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
+  get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, DEEP, deepDist, Mob, blowHorn, useFurniture, updateStuck, updateTnt, regenZones, get edits() { return edits; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
   look: (x, y, z) => { const e = player.pos.y + 1.55, dx = x - player.pos.x, dy = y - e, dz = z - player.pos.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
   selectItem: (id) => { if (!slots.includes(id)) slots[selSlot] = id; selSlot = slots.indexOf(id); renderHotbar(); } };
 })();

@@ -287,6 +287,79 @@ furn('지구본', [b(.35, 0, .35, .65, .06, .65, 0x7a5232), b(.47, .06, .47, .53
 defDoor(200, 'whitedoor', '하얀 문', 0xf2f2f2);
 defDoor(204, 'pinkdoor', '분홍 문', 0xeea0b0);
 
+// ---------------------------------------------------------------- furniture from volcano, city, jewel and sea materials (ids 216..239)
+const g = (x0, y0, z0, x1, y1, z1, col, tile = T.smooth, glow = 1) => [x0, y0, z0, x1, y1, z1, col, tile, glow]; // a box that shines at night
+const NEWF = [];
+function gear(id, key, name, boxes, rec, desc, o = {}) { def(id, key, name, Object.assign({ shape: 'deco', boxes, furn: true, rec, desc, snd: 'stone' }, o)); NEWF.push(id); }
+const ROCK = 0x6a646e, DARK = 0x4a4650, OBS = 0x2e1c48, GOLDC = 0xffd23a, GOLDD = 0xd9a520, STEEL = 0xaeb6bc, CONC = 0xb4b6b8, ROAD = 0x4a4a50;
+const throne = (a, c, seat, tile) => [b(.08, 0, .08, .92, .42, .9, a, tile), b(.14, .42, .2, .86, .5, .88, seat, T.wool), b(.08, .42, .06, .92, 1, .2, a, tile), b(.2, .5, .2, .8, .9, .23, seat, T.wool),
+  b(.08, .42, .2, .2, .66, .9, c, tile), b(.8, .42, .2, .92, .66, .9, c, tile)];
+gear(216, 'lavalamp', '용암 램프', [b(.3, 0, .3, .7, .14, .7, 0x3a3a40), g(.34, .14, .34, .66, .78, .66, 0xff7a1e, T.smooth, .9), g(.31, .24, .4, .69, .38, .58, 0xffd040), g(.4, .48, .31, .56, .62, .69, 0xffd040), g(.44, .3, .32, .6, .4, .68, 0xffe680), b(.36, .78, .36, .64, .9, .64, 0x3a3a40)],
+  [[97, 1], [12, 1]], '말랑말랑 용암이 빛나요', { light: 9, snd: 'glass' });
+gear(217, 'fireplace', '화산 벽난로', [b(0, 0, 0, 1, .12, 1, DARK, T.basalt), b(0, .12, 0, .2, .8, .95, ROCK, T.basalt), b(.8, .12, 0, 1, .8, .95, ROCK, T.basalt), b(.2, .12, 0, .8, .8, .2, DARK, T.basalt), b(0, .8, 0, 1, 1, 1, ROCK, T.basalt),
+  g(.24, .12, .3, .76, .24, .8, 0xffffff, T.magma), g(.32, .24, .36, .68, .5, .7, 0xff7a1e), g(.42, .24, .42, .6, .66, .62, 0xffd040)], [[96, 3], [97, 1]], '거실이 따뜻하고 환해져요', { light: 10 });
+gear(218, 'basaltchair', '현무암 의자', [b(.12, 0, .12, .88, .45, .88, ROCK, T.basalt), b(.08, .45, .08, .92, .55, .92, DARK, T.basalt), b(.08, .55, .08, .92, 1, .24, ROCK, T.basalt)], [[96, 2]], '화산섬 돌로 만든 의자');
+gear(219, 'basalttable', '현무암 탁자', [b(.32, 0, .32, .68, .8, .68, ROCK, T.basalt), b(.2, 0, .2, .8, .1, .8, DARK, T.basalt), b(0, .8, 0, 1, .95, 1, DARK, T.basalt)], [[96, 3]], '화산섬 돌로 만든 탁자');
+gear(220, 'obthrone', '흑요석 왕좌', [...throne(OBS, 0x3c2660, 0xa52a4a, T.noise), b(.08, 1, .06, .2, 1.18, .2, OBS), b(.8, 1, .06, .92, 1.18, .2, OBS), g(.42, .92, .2, .58, 1.08, .24, 0xff3a68)], [[83, 3], [243, 1]], '마왕님 자리!');
+gear(221, 'hotspring', '돌 온천', [b(0, 0, 0, 1, .2, 1, ROCK, T.basalt), b(0, .2, 0, 1, .62, .14, ROCK, T.basalt), b(0, .2, .86, 1, .62, 1, ROCK, T.basalt), b(0, .2, .14, .14, .62, .86, DARK, T.basalt), b(.86, .2, .14, 1, .62, .86, DARK, T.basalt), b(.14, .2, .14, .86, .5, .86, 0x6fd0e8), b(.3, .5, .3, .44, .53, .44, 0xffffff), b(.58, .5, .52, .68, .53, .62, 0xffffff)],
+  [[96, 2], [97, 1], [5, 1]], '놓기 모드로 누르면 하트가 차요', { use: 'spa' });
+gear(222, 'goldthrone', '황금 왕좌', [...throne(GOLDC, GOLDD, 0xc62848, T.smooth), b(.08, 1, .06, .2, 1.14, .2, GOLDC), b(.44, 1, .06, .56, 1.2, .2, GOLDC), b(.8, 1, .06, .92, 1.14, .2, GOLDC), b(.45, .9, .2, .55, 1, .24, 0x30d070)], [[241, 3], [243, 1]], '임금님 자리!');
+gear(223, 'chandelier', '보석 샹들리에', [b(.47, .7, .47, .53, 1, .53, GOLDD), b(.1, .6, .44, .9, .68, .56, GOLDC), b(.44, .6, .1, .56, .68, .9, GOLDC), ...[[.1, .44], [.78, .44], [.44, .1], [.44, .78]].flatMap(([x, z]) => [g(x, .68, z, x + .12, .82, z + .12, 0xfff0b0), g(x + .02, .44, z + .02, x + .1, .6, z + .1, 0x6af0f0)]), g(.42, .36, .42, .58, .6, .58, 0x6af0f0)],
+  [[241, 1], [242, 1], [34, 1]], '천장 아래쪽을 눌러서 달아요', { light: 10, solid: false, snd: 'glass' });
+gear(224, 'trophy', '황금 트로피', [b(.25, 0, .25, .75, .16, .75, 0x5a3a22, T.plank), b(.44, .16, .44, .56, .4, .56, GOLDD), b(.3, .4, .3, .7, .85, .7, GOLDC), b(.18, .5, .45, .3, .56, .55, GOLDD), b(.18, .7, .45, .3, .76, .55, GOLDD), b(.18, .56, .45, .23, .7, .55, GOLDD), b(.7, .5, .45, .82, .56, .55, GOLDD), b(.7, .7, .45, .82, .76, .55, GOLDD), b(.77, .56, .45, .82, .7, .55, GOLDD), b(.44, .55, .7, .56, .72, .72, 0xfff6c0)],
+  [[241, 2]], '내가 1등!');
+gear(225, 'crownbox', '왕관 진열대', [b(.14, 0, .14, .86, .36, .86, 0x7a2440, T.wool), b(.1, .36, .1, .9, .42, .9, GOLDC), b(.3, .5, .3, .7, .6, .7, GOLDC), ...[[.3, .3], [.6, .3], [.3, .6], [.6, .6]].map(([x, z]) => b(x, .6, z, x + .1, .76, z + .1, GOLDC)), b(.46, .52, .7, .54, .6, .72, 0xe8305a), b(.7, .52, .46, .72, .6, .54, 0x5af0f0), b(.12, .42, .12, .88, 1, .88, 0xffffff, T.glass)],
+  [[241, 1], [242, 1], [12, 1]], '반짝반짝 보석 왕관', { snd: 'glass' });
+gear(226, 'rubyheart', '루비 하트', [b(.32, 0, .32, .68, .1, .68, GOLDC), g(.44, .1, .42, .56, .26, .58, 0xe8305a, T.smooth, .8), g(.32, .26, .42, .68, .42, .58, 0xe8305a, T.smooth, .8), g(.2, .42, .42, .8, .7, .58, 0xe8305a, T.smooth, .8), g(.2, .7, .42, .46, .84, .58, 0xff4a74, T.smooth, .8), g(.54, .7, .42, .8, .84, .58, 0xff4a74, T.smooth, .8), g(.28, .66, .58, .38, .76, .6, 0xffc0d0)],
+  [[243, 2]], '사랑해요! 은은하게 빛나요', { light: 7, snd: 'glass' });
+gear(227, 'emeraldlamp', '에메랄드 스탠드', [b(.3, 0, .3, .7, .07, .7, STEEL), b(.46, .07, .46, .54, .5, .54, STEEL), g(.3, .5, .3, .7, .8, .7, 0x30d070, T.lamp, .9), g(.38, .8, .38, .62, .92, .62, 0x7af0a8, T.lamp, .9)], [[244, 1], [240, 1], [34, 1]], '초록 보석 불빛', { light: 9, snd: 'glass' });
+gear(228, 'goldbed', '황금 침대', [b(0, 0, 0, 1, .3, 1, GOLDC), b(0, .3, 0, 1, .85, .06, GOLDC), b(.44, .85, 0, .56, .97, .06, 0xe8305a), b(.04, .3, .06, .96, .48, .96, 0xffffff, T.wool), b(.03, .3, .38, .97, .52, .97, 0x7a2fb0, T.wool), b(.03, .52, .38, .97, .54, .48, GOLDC), b(.12, .48, .1, .88, .6, .34, WHITE, T.wool)], [[241, 2], [37, 2]], '임금님 침대! 밤에 누르면 아침이 돼요', { bed: true });
+gear(229, 'safe', '금고', [b(.06, 0, .06, .94, .94, .92, 0x6d7a86), b(.13, .08, .92, .87, .86, .95, 0x8a98a4), b(.4, .36, .95, .62, .58, .98, GOLDC), b(.48, .28, .97, .54, .66, .99, GOLDD), b(.32, .44, .97, .7, .5, .99, GOLDD), b(.76, .62, .95, .82, .76, .98, 0x333333), b(.76, .18, .95, .82, .32, .98, 0x333333)], [[240, 3], [241, 1]], '보물을 지켜요');
+gear(230, 'trafficlight', '신호등', [b(.3, 0, .3, .7, .08, .7, CONC), b(.45, .08, .45, .55, .3, .55, 0x3a4248), b(.32, .3, .36, .68, 1, .64, 0x2e3438), g(.41, .8, .64, .59, .95, .68, 0xff3030), g(.41, .58, .64, .59, .73, .68, 0xffd020), g(.41, .36, .64, .59, .51, .68, 0x30e060), g(.41, .8, .32, .59, .95, .36, 0xff3030), g(.41, .58, .32, .59, .73, .36, 0xffd020), g(.41, .36, .32, .59, .51, .36, 0x30e060)],
+  [[240, 1], [210, 1], [34, 1]], '빨간불 멈춰! 초록불 가요', { light: 7 });
+gear(231, 'vending', '자판기', [b(.06, 0, .1, .94, 1, .88, 0xd8352a), g(.12, .4, .88, .68, .94, .9, 0xe8f8ff, T.smooth, .85), ...[0, 1, 2, 3].flatMap(i => [b(.15 + i * .13, .7, .9, .24 + i * .13, .88, .93, [0xfb8c00, 0x43a047, 0x2a7ad0, 0xf48fb1][i]), b(.15 + i * .13, .45, .9, .24 + i * .13, .63, .93, [0x8e44ad, 0xfdd835, 0xe53935, 0x4fc3f7][i])]), b(.74, .6, .88, .88, .85, .9, 0x333333), g(.77, .7, .9, .85, .78, .91, 0x40ff80), b(.15, .1, .88, .68, .28, .9, 0x222222)],
+  [[240, 2], [211, 1]], '놓기 모드로 누르면 음료수! 하트가 차요', { use: 'soda' });
+gear(232, 'arcade', '오락기', [b(.12, 0, .1, .88, 1, .55, 0x4a2fb0), b(.12, 0, .55, .88, .45, .85, 0x4a2fb0), b(.12, .45, .55, .88, .5, .92, 0x222222), g(.2, .54, .55, .8, .82, .57, 0x20344a, T.smooth, .7), g(.28, .6, .57, .36, .68, .58, 0xffe040), g(.46, .7, .57, .54, .78, .58, 0xff4a74), g(.62, .6, .57, .7, .68, .58, 0x40ff80), g(.16, .86, .55, .84, .97, .59, 0xffd040), b(.27, .5, .72, .31, .6, .76, 0xbbbbbb), b(.25, .58, .7, .33, .65, .78, 0xe53935), b(.5, .5, .72, .58, .53, .8, 0xfdd835), b(.64, .5, .72, .72, .53, .8, 0x43a047), b(.42, .15, .85, .58, .3, .87, 0x222222)],
+  [[240, 1], [211, 1], [242, 1]], '놓기 모드로 누르면 삐용삐용!', { use: 'arcade' });
+gear(233, 'citybench', '도시 벤치', [b(.06, 0, .2, .22, .38, .8, CONC), b(.78, 0, .2, .94, .38, .8, CONC), b(0, .38, .2, 1, .46, .36, 0x9a6a38, T.plank), b(0, .38, .42, 1, .46, .58, 0x9a6a38, T.plank), b(0, .38, .64, 1, .46, .8, 0x9a6a38, T.plank), b(.1, .46, .16, .16, .9, .22, STEEL), b(.84, .46, .16, .9, .9, .22, STEEL), b(0, .56, .22, 1, .68, .28, 0x9a6a38, T.plank), b(0, .74, .22, 1, .86, .28, 0x9a6a38, T.plank)],
+  [[210, 1], [8, 1]], '공원에 놓아요', { snd: 'wood' });
+gear(234, 'fountain', '분수대', [b(0, 0, 0, 1, .12, 1, CONC), b(0, .12, 0, 1, .4, .12, CONC), b(0, .12, .88, 1, .4, 1, CONC), b(0, .12, .12, .12, .4, .88, CONC), b(.88, .12, .12, 1, .4, .88, CONC), b(.12, .12, .12, .88, .32, .88, 0x5ab4f0), b(.42, .32, .42, .58, .62, .58, CONC), b(.28, .62, .28, .72, .7, .72, CONC), b(.32, .7, .32, .68, .73, .68, 0x5ab4f0), b(.46, .73, .46, .54, 1, .54, 0xbfe8ff), b(.3, .32, .3, .34, .7, .34, 0xbfe8ff), b(.66, .32, .66, .7, .7, .7, 0xbfe8ff), b(.66, .32, .3, .7, .7, .34, 0xbfe8ff), b(.3, .32, .66, .34, .7, .7, 0xbfe8ff)],
+  [[210, 3], [5, 1]], '물이 퐁퐁 솟아요');
+gear(235, 'hoop', '농구 골대', [b(.4, 0, .02, .6, .1, .3, 0x333333), b(.46, .1, .08, .54, .6, .16, STEEL), b(.08, .5, .16, .92, 1.1, .22, WHITE), b(.34, .62, .22, .66, .86, .23, 0xe53935), b(.38, .66, .23, .62, .82, .235, WHITE), b(.3, .6, .22, .7, .64, .28, 0xfb6a1a), b(.3, .6, .58, .7, .64, .64, 0xfb6a1a), b(.3, .6, .28, .36, .64, .58, 0xfb6a1a), b(.64, .6, .28, .7, .64, .58, 0xfb6a1a), ...[[.32, .26], [.65, .26], [.32, .58], [.65, .58], [.485, .59]].map(([x, z]) => b(x, .38, z, x + .03, .6, z + .03, 0xffffff))],
+  [[240, 1], [210, 1], [14, 1]], '슛! 골인!');
+gear(236, 'trampoline', '트램펄린', [b(.04, 0, .04, .14, .8, .14, STEEL), b(.86, 0, .04, .96, .8, .14, STEEL), b(.04, 0, .86, .14, .8, .96, STEEL), b(.86, 0, .86, .96, .8, .96, STEEL), b(0, .8, 0, 1, .92, 1, 0x2a7ad0), b(.1, .92, .1, .9, .96, .9, 0x222226, T.wool), b(.4, .96, .4, .6, .97, .6, 0xfdd835)],
+  [[240, 1], [98, 2]], '올라가면 슝! 점프 버튼을 누르고 있으면 더 높이', { snd: 'soft', bounce: true });
+gear(237, 'speaker', '신나는 스피커', [b(.1, 0, .15, .9, 1, .85, 0x26262c), b(.22, .08, .85, .78, .56, .87, 0x55555e), b(.36, .2, .87, .64, .44, .9, 0x8a8a94), b(.32, .64, .85, .68, .9, .87, 0x55555e), b(.42, .7, .87, .58, .84, .9, 0x8a8a94), g(.76, .9, .85, .84, .96, .87, 0x40ff80)], [[240, 1], [98, 1], [241, 1]], '놓기 모드로 누르면 노래가 나와요', { use: 'music' });
+const fish = (x, y, z, c, side) => side ? [b(x, y, z, x + .02, y + .1, z + .2, c), b(x, y + .01, z + .2, x + .02, y + .13, z + .26, c), b(x, y + .06, z + .03, x + .025, y + .08, z + .05, 0x111111)] : [b(x, y, z, x + .2, y + .1, z + .02, c), b(x + .2, y + .01, z, x + .26, y + .13, z + .02, c), b(x + .03, y + .06, z, x + .05, y + .08, z + .025, 0x111111)];
+gear(238, 'aquarium', '수족관', [b(0, 0, 0, 1, .12, 1, 0x3a3a44), b(0, .92, 0, 1, 1, 1, 0x3a3a44), g(.05, .12, .05, .95, .92, .95, 0x4aa8ea, T.smooth, .6), b(.04, .12, .04, .96, .2, .96, 0xead9a0), b(.15, .2, .1, .3, .5, .96, 0xe04050, T.coral), b(.1, .2, .6, .96, .42, .74, 0xf080c0, T.coral),
+  ...fish(.45, .62, .95, 0xff8a20), ...fish(.6, .36, .95, 0xfdd835), ...fish(.95, .66, .3, 0x2a4fd0, 1), ...fish(.95, .5, .1, 0xff8a20, 1), ...fish(.2, .6, .03, 0xfdd835), ...fish(.03, .55, .4, 0xff8a20, 1)],
+  [[12, 2], [5, 1], [78, 1]], '집 안의 작은 바다', { light: 6, snd: 'glass' });
+gear(239, 'icethrone', '얼음 왕좌', [...throne(0x7ab4f0, 0xa8d8ff, 0xeaf6ff, T.ice), b(.1, 1, .07, .2, 1.24, .17, 0xa8d8ff, T.ice), b(.44, 1, .07, .56, 1.36, .17, 0xa8d8ff, T.ice), b(.8, 1, .07, .9, 1.24, .17, 0xa8d8ff, T.ice)], [[56, 3]], '눈 나라 임금님 자리', { snd: 'glass' });
+
+// ---------------------------------------------------------------- weapons from new materials
+// swords: dmg = hearts per hit (a zombie has 4), burn / freeze = seconds, slam = hits everyone around, loot = present for each win
+const weapon = (id, key, name, tool, boxes, o) => def(id, key, name, Object.assign({ shape: 'item', tool, solid: false, boxes }, o));
+const blade = (c, tile, guard, grip = 0x5a3a22, extra = []) => [b(.43, .3, .46, .57, .92, .54, c, tile), b(.46, .92, .46, .54, 1, .54, c, tile), b(.47, 0, .47, .53, .2, .53, grip), b(.28, .2, .43, .72, .3, .57, guard), ...extra];
+weapon(330, 'ironsword', '철 검', 'sword', blade(0xe6eaee, T.smooth, 0x7a828a), { dmg: 2 });
+weapon(331, 'goldsword', '황금 검', 'sword', blade(GOLDC, T.smooth, GOLDD, 0x7a2440, [b(.45, .21, .57, .55, .29, .59, 0xe8305a)]), { dmg: 2, loot: 241 });
+weapon(332, 'gemsword', '보석 검', 'sword', blade(0x5af0f0, T.lamp, GOLDC, 0x2a4fd0, [b(.38, .45, .47, .62, .6, .53, 0x9af8f8)]), { dmg: 4 });
+weapon(333, 'lavasword', '용암 검', 'sword', blade(0xffffff, T.lava, OBS, OBS, [b(.39, .5, .47, .61, .62, .53, 0xffffff, T.lava)]), { dmg: 2, burn: 3, light: 5 });
+weapon(334, 'icesword', '얼음 검', 'sword', blade(0xa8d8ff, T.ice, 0x7ab4f0, 0x2a4f80, [b(.38, .38, .47, .43, .6, .53, 0xd8f0ff, T.ice), b(.57, .38, .47, .62, .6, .53, 0xd8f0ff, T.ice)]), { dmg: 1, freeze: 4 });
+weapon(335, 'hammer', '현무암 망치', 'sword', [b(.46, 0, .46, .54, .66, .54, 0x8a5a2b, T.plank), b(.2, .62, .34, .8, .96, .66, ROCK, T.basalt), b(.16, .66, .38, .2, .92, .62, DARK), b(.8, .66, .38, .84, .92, .62, DARK)], { dmg: 2, slam: 4 });
+const bowBoxes = (c, tile, tip) => [b(.45, 0, .45, .55, .15, .55, tip), b(.38, .12, .45, .5, .3, .55, c, tile), b(.33, .28, .45, .43, .72, .55, c, tile), b(.38, .7, .45, .5, .88, .55, c, tile), b(.45, .85, .45, .55, 1, .55, tip), b(.6, .05, .49, .63, .95, .51, 0xeeeeee)];
+weapon(336, 'firebow', '불꽃 활', 'bow', bowBoxes(0xffffff, T.magma, 0xff8a20), { shot: 'fire' });
+weapon(337, 'icebow', '얼음 활', 'bow', bowBoxes(0xa8d8ff, T.ice, 0xffffff), { shot: 'ice' });
+weapon(338, 'gembow', '보석 활', 'bow', bowBoxes(0x5af0f0, T.lamp, GOLDC), { shot: 'gem', multi: 3 });
+weapon(339, 'snowball', '눈덩이', 'throw', [b(.28, .2, .28, .72, .64, .72, 0xf6faff, T.snow), b(.22, .28, .32, .78, .56, .68, 0xf6faff, T.snow), b(.32, .28, .22, .68, .56, .78, 0xf6faff, T.snow)], { shot: 'snow' });
+weapon(340, 'lavabomb', '용암 폭탄', 'throw', [b(.24, .14, .24, .76, .66, .76, 0xffffff, T.magma), b(.42, .66, .42, .58, .74, .58, 0x444444), b(.47, .74, .47, .53, .88, .53, 0xffd040)], { shot: 'bomb' });
+weapon(341, 'horn', '왕확성기', 'horn', [b(.42, .1, .3, .58, .4, .42, 0x333333), b(.38, .38, .12, .62, .62, .4, 0xf4f4f0), b(.32, .32, .4, .68, .68, .58, 0xe53935), b(.24, .24, .58, .76, .76, .74, 0xf4f4f0), b(.16, .16, .74, .84, .84, .86, 0xe53935), b(.24, .24, .86, .76, .76, .87, 0x333333)], {});
+const turretBoxes = (base, ring) => [b(.12, 0, .12, .88, .45, .88, base, T.noise), b(.2, .45, .2, .8, .55, .8, ring), b(.3, .55, .3, .7, .6, .7, 0x333333)];
+const turretIcon = (head, eye) => [b(.25, .6, .25, .75, .95, .75, head), b(.44, .7, .75, .56, .82, 1, 0x222222), b(.4, .82, .74, .6, .88, .76, eye)];
+Object.assign(BL[93], { turret: { shot: 'bolt', cd: .7, range: 16, head: 0x6a7a80, ring: 0xffc020, eye: 0xff3030 } });
+def(248, 'fireturret', '불꽃 터렛', { shape: 'deco', snd: 'stone', boxes: turretBoxes(ROCK, 0xff7a1e), iconBoxes: turretIcon(0xb8401e, 0xffd040), turret: { shot: 'firebolt', cd: .9, range: 16, head: 0xb8401e, ring: 0xff7a1e, eye: 0xffd040 } });
+def(249, 'iceturret', '얼음 터렛', { shape: 'deco', snd: 'glass', boxes: turretBoxes(0x7ab4f0, 0xffffff), iconBoxes: turretIcon(0xa8d8ff, 0x2a4fd0), turret: { shot: 'icebolt', cd: 1, range: 16, head: 0xa8d8ff, ring: 0xffffff, eye: 0x2a4fd0 } });
+def(250, 'laserturret', '레이저 터렛', { shape: 'deco', snd: 'stone', boxes: turretBoxes(0x3a3a48, 0x6af0f0), iconBoxes: turretIcon(0x26262c, 0x6af0f0), turret: { shot: 'laser', cd: .8, range: 26, head: 0x26262c, ring: 0x6af0f0, eye: 0x6af0f0 } });
+
 // ---------------------------------------------------------------- animals you can catch (ids 300+, bag only)
 const ANIMALS = [
   ['clownfish', '흰동가리'], ['bluetang', '블루탱'], ['butterflyfish', '나비고기'], ['anchovy', '멸치'], ['cutlassfish', '갈치'],
@@ -301,7 +374,7 @@ const opaque = (id) => id > 0 && BL[id].shape === 'cube' && !BL[id].transp;
 const ITEMS = []; BL.forEach((o, i) => { if (o && !o.noItem) ITEMS.push(i); });
 
 // ---------------------------------------------------------------- categories + recipes
-const WEAPONS = new Set([B.bow, B.sword, B.tnt, B.turret]);
+const WEAPONS = new Set([B.bow, B.sword, B.tnt, B.turret, B.fireturret, B.iceturret, B.laserturret, B.ironsword, B.goldsword, B.gemsword, B.lavasword, B.icesword, B.hammer, B.firebow, B.icebow, B.gembow, B.snowball, B.lavabomb, B.horn]);
 const CATS = ['블록', '무기', '가구·소품', '동물'];
 function catOf(id) {
   const o = BL[id];
@@ -335,7 +408,16 @@ const RECIPES = [
   R(B.streetlamp, 1, [[B.iron, 1], [B.torch, 1]], '길을 환하게 밝혀요'),
   R(B.sword, 1, [[B.planks, 2]], '좀비를 4번 치면 물리쳐요'), R(B.bow, 1, [[B.planks, 2], [B.wool, 1]], '들고 누르면 화살을 쏴요'),
   R(B.tnt, 1, [[B.sand, 2], [B.coal, 1]], '놓으면 2초 뒤 펑!'), R(B.turret, 1, [[B.iron, 2], [B.stone, 2]], '좀비가 오면 자동으로 쏴요'),
+  R(B.ironsword, 1, [[B.iron, 2], [B.planks, 1]], '좀비를 2번 치면 물리쳐요'), R(B.goldsword, 1, [[B.gold, 2], [B.planks, 1]], '2번 치면 끝! 물리칠 때마다 금 1개'),
+  R(B.icesword, 1, [[B.packedice, 2], [B.iron, 1]], '치면 4초 동안 꽁꽁 얼어요'), R(B.lavasword, 1, [[B.magma, 2], [B.obsidian, 1]], '한 번 치면 활활! 밤에도 빛나요'),
+  R(B.hammer, 1, [[B.basalt, 3], [B.planks, 1]], '쾅! 옆에 있는 괴물까지 날려요'), R(B.gemsword, 1, [[B.gem, 2], [B.iron, 1]], '제일 센 검! 한 방에 끝'),
+  R(B.firebow, 1, [[B.bow, 1], [B.magma, 1]], '불화살! 맞으면 활활 타요'), R(B.icebow, 1, [[B.bow, 1], [B.packedice, 2]], '얼음 화살! 맞으면 꽁꽁'),
+  R(B.gembow, 1, [[B.bow, 1], [B.gem, 2]], '화살 3개가 한꺼번에 슝!'), R(B.snowball, 4, [[B.snow, 1]], '화면을 누르면 던져요. 잠깐 얼어요'),
+  R(B.lavabomb, 2, [[B.magma, 1], [B.coal, 1]], '던지면 펑! 블록은 안 부서져요'), R(B.horn, 1, [[B.streetlamp, 1], [B.iron, 1]], '와아! 괴물이 뒤로 날아가요'),
+  R(B.fireturret, 1, [[B.turret, 1], [B.magma, 2]], '불덩이를 자동으로 쏴요'), R(B.iceturret, 1, [[B.turret, 1], [B.packedice, 2]], '괴물을 자동으로 얼려요'),
+  R(B.laserturret, 1, [[B.turret, 1], [B.gem, 1]], '아주 멀리까지 레이저 발사!'),
 ];
+NEWF.forEach(id => { const o = BL[id]; RECIPES.push(R(id, o.n || 1, o.rec, o.desc)); });
 FURN.forEach(id => { const o = BL[id]; RECIPES.push(R(id, o.n || 1, o.rec, o.bed ? '밤에 누르면 아침이 돼요' : o.light ? '주변이 환해져요' : '집을 꾸며요')); });
 RECIPES.forEach(r => { r.cat = catOf(r.out); });
 
