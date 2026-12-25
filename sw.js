@@ -1,7 +1,7 @@
 /* HyuniCraft offline cache: after the first visit the game runs with no internet.
  * Serves from cache first and refreshes the cache in the background, so a new version shows up on the next launch. */
-const CACHE = 'hyunicraft-v12';
-const FILES = ['./', './index.html', './style.css', './js/blocks.js', './js/game.js', './lib/three.min.js',
+const CACHE = 'hyunicraft-v13';
+const FILES = ['./', './index.html', './style.css', './js/blocks.js', './js/lands.js', './js/game.js', './lib/three.min.js',
   './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

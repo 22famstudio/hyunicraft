@@ -7,8 +7,9 @@ function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; 
 // ---------------------------------------------------------------- texture tiles
 const T = { noise: 0, spots: 1, brick: 2, plank: 3, glass: 4, leaf: 5, wool: 6, logside: 7, logtop: 8, grassside: 9, smooth: 10, snow: 11,
   cobble: 12, gravel: 13, mossy: 14, oreIron: 15, oreGold: 16, oreGem: 17, oreRuby: 18, oreEmerald: 19, sandstone: 20, coral: 21, seastone: 22,
-  lamp: 23, ribs: 24, melon: 25, hay: 26, cactus: 27, birchside: 28, stonebrick: 29, ice: 30, snowside: 31 };
-const NT = 32, TS = 16;
+  lamp: 23, ribs: 24, melon: 25, hay: 26, cactus: 27, birchside: 28, stonebrick: 29, ice: 30, snowside: 31,
+  lava: 32, basalt: 33, magma: 34, window: 35, winlit: 36, linez: 37, linex: 38, crosswalk: 39, crossx: 40 };
+const NT = 41, TS = 16;
 function makeAtlas(THREE) {
   const cv = document.createElement('canvas'); cv.width = TS * NT; cv.height = TS;
   const ctx = cv.getContext('2d'); const img = ctx.createImageData(TS * NT, TS); const r = mulberry32(4242);
@@ -59,6 +60,21 @@ function makeAtlas(THREE) {
     { const row = (y / 8) | 0, m = y % 8 === 7 || x === (row % 2 ? 4 : 12); put(T.stonebrick, x, y, m ? 140 : 200 + n * 35); }
     put(T.ice, x, y, (x === y || x + y === 20) ? 205 : 235 + n * 20);
     put(T.snowside, x, y, y < snowEdge[x] ? [240 + n * 15, 245 + n * 10, 255] : [125 + n * 30, 92 + n * 20, 58 + n * 15]);
+  }
+  const r2 = mulberry32(777); // own random numbers, so the older textures stay exactly the same
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+    const n = r2(), q = Math.sin(x * .9 + Math.sin(y * .7) * 2) + Math.sin(y * .8 + x * .3), crack = Math.abs(Math.sin(x * .8 + Math.sin(y * .9) * 1.6)) < .2;
+    put(T.lava, x, y, q > .75 ? [255, 215 + n * 30, 80] : q > -.3 ? [255, 135 + n * 30, 25] : [225 + n * 20, 70 + n * 25, 12]);
+    put(T.basalt, x, y, crack || y % 8 === 7 ? 130 + n * 20 : 185 + n * 60);
+    put(T.magma, x, y, crack ? [255, 120 + n * 60, 20] : [58 + n * 22, 52 + n * 20, 56 + n * 20]);
+    const frame = x < 2 || x > 13 || y < 2 || y > 13 || x === 7 || x === 8, shine = (x + y) % 11 < 2;
+    put(T.window, x, y, frame ? 215 + n * 20 : shine ? [120, 160, 195] : [52 + n * 12, 82 + n * 12, 116 + n * 14]);
+    put(T.winlit, x, y, frame ? 215 + n * 20 : [255, 222 + n * 20, 130]);
+    const road = 58 + n * 16;
+    put(T.linez, x, y, x > 5 && x < 10 ? [240, 190 + n * 15, 50] : road);
+    put(T.linex, x, y, y > 5 && y < 10 ? [240, 190 + n * 15, 50] : road);
+    put(T.crosswalk, x, y, x % 8 < 4 ? 235 + n * 15 : road);
+    put(T.crossx, x, y, y % 8 < 4 ? 235 + n * 15 : road);
   }
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(cv);
@@ -176,6 +192,21 @@ def(91, 'rubyblock', '루비 블록', { color: 0xe8305a, tile: T.lamp });
 def(92, 'emeraldblock', '에메랄드 블록', { color: 0x30d070, tile: T.lamp });
 def(93, 'turret', '터렛', { shape: 'deco', boxes: [b(.12, 0, .12, .88, .45, .88, 0x5a6670, T.noise), b(.2, .45, .2, .8, .55, .8, 0xffc020), b(.3, .55, .3, .7, .6, .7, 0x333333)],
   iconBoxes: [b(.25, .6, .25, .75, .95, .75, 0x6a7a80, T.noise), b(.44, .7, .75, .56, .82, 1, 0x222222), b(.4, .82, .74, .6, .88, .76, 0xff3030)] });
+// volcano and city
+def(94, 'lava', '용암', { color: 0xffffff, tile: T.lava, unbreak: true, noItem: true, hot: true, glow: 1 });
+def(95, 'lavahot', '용암', { color: 0xffffff, tile: T.lava, unbreak: true, noItem: true, hot: true, glow: 1, light: 8 });
+def(96, 'basalt', '현무암', { color: 0x6a646e, tile: T.basalt });
+def(97, 'magma', '불꽃 바위', { color: 0xffffff, tile: T.magma, glow: .55 });
+def(98, 'asphalt', '도로', { color: 0x4a4a50, tile: T.noise });
+def(99, 'linez', '노란 줄 도로', { color: 0x4a4a50, top: 0xffffff, tTop: T.linez });
+def(208, 'linex', '노란 줄 도로 (가로)', { color: 0x4a4a50, top: 0xffffff, tTop: T.linex, noItem: true, drop: 99 });
+def(209, 'crosswalk', '횡단보도', { color: 0x4a4a50, top: 0xffffff, tTop: T.crosswalk });
+def(215, 'crossx', '횡단보도 (가로)', { color: 0x4a4a50, top: 0xffffff, tTop: T.crossx, noItem: true, drop: 209 });
+def(210, 'concrete', '콘크리트', { color: 0xb4b6b8, tile: T.smooth });
+def(211, 'window', '빌딩 창문', { color: 0xffffff, tile: T.window });
+def(212, 'winlit', '불 켜진 창문', { color: 0xffffff, tile: T.winlit, glow: .95 });
+def(213, 'lamppost', '쇠기둥', { shape: 'deco', boxes: [b(.42, 0, .42, .58, 1, .58, 0x4a5258)], furn: true });
+def(214, 'streetlamp', '가로등', { shape: 'deco', light: 9, boxes: [b(.42, 0, .42, .58, .3, .58, 0x4a5258), b(.22, .3, .22, .78, .75, .78, 0xfff0b0, T.lamp), b(.15, .75, .15, .85, .88, .85, 0x3a4248)] });
 // items (never placed in the world)
 const ingot = (c) => [b(.2, .25, .3, .8, .45, .7, c, T.lamp), b(.28, .45, .36, .72, .55, .64, c, T.lamp)];
 const gemShape = (c) => [b(.3, .25, .3, .7, .65, .7, c, T.lamp), b(.38, .65, .38, .62, .78, .62, c, T.lamp), b(.38, .12, .38, .62, .25, .62, c, T.lamp)];
@@ -186,6 +217,9 @@ def(243, 'ruby', '루비', { shape: 'item', solid: false, boxes: gemShape(0xe830
 def(244, 'emerald', '에메랄드', { shape: 'item', solid: false, boxes: gemShape(0x30d070) });
 def(245, 'bow', '활', { shape: 'item', tool: 'bow', solid: false, boxes: [b(.45, 0, .45, .55, .15, .55, 0x8a5a2b, T.plank), b(.38, .12, .45, .5, .3, .55, 0x8a5a2b, T.plank), b(.33, .28, .45, .43, .72, .55, 0x8a5a2b, T.plank), b(.38, .7, .45, .5, .88, .55, 0x8a5a2b, T.plank), b(.45, .85, .45, .55, 1, .55, 0x8a5a2b, T.plank), b(.6, .05, .49, .63, .95, .51, 0xeeeeee)] });
 def(246, 'sword', '나무 검', { shape: 'item', tool: 'sword', solid: false, boxes: [b(.44, .3, .46, .56, 1, .54, 0xd9a868, T.plank), b(.47, 0, .47, .53, .2, .53, 0x5a3a22), b(.3, .2, .44, .7, .3, .56, 0x7a5232, T.plank)] });
+
+def(247, 'boat', '나무배', { shape: 'item', tool: 'boat', furn: true, solid: false, boxes: [b(.2, .2, .05, .8, .3, .95, 0x9a6a38, T.plank), b(.12, .3, 0, .22, .55, 1, 0xcc9c5e, T.plank), b(.78, .3, 0, .88, .55, 1, 0xcc9c5e, T.plank),
+  b(.2, .3, 0, .8, .55, .1, 0xcc9c5e, T.plank), b(.2, .3, .9, .8, .55, 1, 0xcc9c5e, T.plank), b(.2, .42, .55, .8, .5, .72, 0x7a5232, T.plank), b(.47, .5, .12, .53, 1, .18, 0x7a5232), b(.53, .72, .13, .85, .98, .17, 0xe53935)] });
 
 // ---------------------------------------------------------------- furniture (100 kinds, ids 100..199)
 let FID = 100;
@@ -296,6 +330,9 @@ const RECIPES = [
   R(B.bed, 1, [[B.planks, 2], [B.wool, 2]], '밤에 누르면 아침이 돼요'),
   R(B.door, 1, [[B.planks, 3]], '놓기 모드에서 누르면 열려요'), R(B.whitedoor, 1, [[B.birchplanks, 2], [B.white, 1]], '놓기 모드에서 누르면 열려요'),
   R(B.pinkdoor, 1, [[B.cherryplanks, 3]], '놓기 모드에서 누르면 열려요'),
+  R(B.boat, 1, [[B.planks, 20]], '바다를 톡! 누르면 타고, 점프로 내려요'),
+  R(B.concrete, 4, [[B.stone, 2], [B.gravel, 1]], '빌딩 벽 재료'), R(B.window, 2, [[B.glass, 1], [B.iron, 1]], '빌딩 창문'),
+  R(B.streetlamp, 1, [[B.iron, 1], [B.torch, 1]], '길을 환하게 밝혀요'),
   R(B.sword, 1, [[B.planks, 2]], '좀비를 4번 치면 물리쳐요'), R(B.bow, 1, [[B.planks, 2], [B.wool, 1]], '들고 누르면 화살을 쏴요'),
   R(B.tnt, 1, [[B.sand, 2], [B.coal, 1]], '놓으면 2초 뒤 펑!'), R(B.turret, 1, [[B.iron, 2], [B.stone, 2]], '좀비가 오면 자동으로 쏴요'),
 ];

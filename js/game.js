@@ -9,13 +9,14 @@ const rand = Math.random;
 const { T, NT, BL, B, ITEMS, RECIPES, CATS, ANIMAL_ID, catOf, isSolid, opaque, mulberry32 } = window.HCB;
 
 // ================================================================ WORLD SIZE
-const W = 256, D = 256, H = 48, CS = 16, NCX = W / CS, NCZ = D / CS, SEA = 13;
+// z 0..255 is the first island, z 256..447 holds the volcano island and the city (js/lands.js)
+const W = 256, D = 448, H = 64, OD = 256, CS = 16, NCX = W / CS, NCZ = D / CS, SEA = 13;
 const world = new Uint8Array(W * D * H);
 const I = (x, y, z) => (y * D + z) * W + x;
 const inB = (x, y, z) => x >= 0 && x < W && z >= 0 && z < D && y >= 0 && y < H;
 const get = (x, y, z) => (inB(x, y, z) ? world[I(x, y, z)] : 0);
-const ZONE_NAMES = ['⛰️ 산', '🌳 숲', '❄️ 눈 나라', '🌼 초원', '🏜️ 사막'];
-const ZONE_CENTERS = [[64, 64], [64, 192], [192, 32], [192, 128], [192, 224]];
+const ZONE_NAMES = ['⛰️ 산', '🌳 숲', '❄️ 눈 나라', '🌼 초원', '🏜️ 사막', '🌋 화산섬', '🏙️ 도시'];
+const ZONE_CENTERS = [[64, 64], [64, 192], [192, 32], [192, 128], [192, 224], [62, 354], [184, 386]];
 
 // ================================================================ NOISE
 function hash2(x, z, s) {
@@ -49,13 +50,13 @@ const FACES = [
 let curLights = [];
 class MB {
   constructor() { this.p = []; this.u = []; this.c = []; this.g = []; }
-  quad(q, col, shade, tile, uw, vh) {
+  quad(q, col, shade, tile, uw, vh, own = 0) {
     const r = ((col >> 16) & 255) / 255 * shade, g = ((col >> 8) & 255) / 255 * shade, b = (col & 255) / 255 * shade;
     const tw = 1 / NT, ua = tile * tw + 0.0004, ub = ua + Math.min(1, uw) * tw - 0.0008, va = 0.002, vb = Math.min(1, vh) - 0.002;
     const uv = [ua, va, ub, va, ub, vb, ua, vb];
-    const gl = [0, 0, 0, 0];
+    const gl = [own, own, own, own];
     if (curLights.length) for (let k = 0; k < 4; k++) {
-      const px = q[k * 3], py = q[k * 3 + 1], pz = q[k * 3 + 2]; let m = 0;
+      const px = q[k * 3], py = q[k * 3 + 1], pz = q[k * 3 + 2]; let m = own;
       for (const L of curLights) { const v = 1.25 - Math.hypot(px - L[0], py - L[1], pz - L[2]) / L[3]; if (v > m) m = v; }
       gl[k] = Math.min(1, m);
     }
@@ -102,7 +103,7 @@ function emitBlock(mb, mw, id, x, y, z, nb) {
       if (opaque(n) || (o.transp && n === id)) continue;
       const col = f === 2 ? o.top : f === 3 ? o.bottom : o.side;
       const tile = f === 2 ? o.tTop : f === 3 ? o.tBot : o.tSide;
-      mb.quad(F.c(x, y, z, x + 1, y + 1, z + 1), col, F.s, tile, 1, 1);
+      mb.quad(F.c(x, y, z, x + 1, y + 1, z + 1), col, o.glow ? Math.max(F.s, .9) : F.s, tile, 1, 1, o.glow || 0);
     }
   } else if (o.shape === 'water') {
     const top = nb(0, 1, 0) === id ? 1 : 0.88;
@@ -183,8 +184,8 @@ const stars = (function () {
 })();
 const clouds = (function () {
   const mb = new MB(); const r = mulberry32(99);
-  for (let i = 0; i < 50; i++) {
-    const cx = r() * 420 - 80, cz = r() * 420 - 80, w = 6 + r() * 14, d = 5 + r() * 10;
+  for (let i = 0; i < 74; i++) {
+    const cx = r() * 420 - 80, cz = r() * 620 - 80, w = 6 + r() * 14, d = 5 + r() * 10;
     mb.box(cx, 0, cz, cx + w, 1.5, cz + d, 0xffffff, T.smooth);
     if (r() < .6) mb.box(cx + 2, 0, cz - 3, cx + w - 2, 1.5, cz, 0xffffff, T.smooth);
   }
@@ -219,6 +220,11 @@ function buildChunk(ci) {
   if (ch.wmesh) { scene.remove(ch.wmesh); ch.wmesh.geometry.dispose(); ch.wmesh = null; }
   if (mb.p.length) { ch.mesh = new THREE.Mesh(mb.geometry(), matSolid); scene.add(ch.mesh); }
   if (mw.p.length) { ch.wmesh = new THREE.Mesh(mw.geometry(), matWater); scene.add(ch.wmesh); }
+}
+function dropChunk(ch) { // free a far chunk, it is built again when you come back
+  if (ch.mesh) { scene.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh = null; }
+  if (ch.wmesh) { scene.remove(ch.wmesh); ch.wmesh.geometry.dispose(); ch.wmesh = null; }
+  ch.dirty = true;
 }
 function markChunk(a, b) { if (a >= 0 && b >= 0 && a < NCX && b < NCZ) chunks[b * NCX + a].dirty = true; }
 function markDirty(x, z) {
@@ -288,7 +294,9 @@ function oreAt(x, y, z, zone, s) {
 // the deep sea: a big hole at the bottom of the meadow sea (east edge). 전구 달팽이 lives in it.
 const DEEP = { x: 244, z: 128, rx: 10, rz: 16 };
 const inDeep = p => ((p.x - DEEP.x) / DEEP.rx) ** 2 + ((p.z - DEEP.z) / DEEP.rz) ** 2 < 1; // 엘그랜 never comes over the hole
+let LANDS = null; // southern lands: volcano island + city
 function generate(s) {
+  if (!LANDS) LANDS = window.HCLands({ world, I, W, D, H, SEA, get, B, BL, hash2, hash3, vnoise, clamp, oreAt, tree, cherryTree, isTreeish });
   world.fill(0);
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
     const xp = x + (vnoise(x / 40, z / 40, s + 201) - .5) * 30, zp = z + (vnoise(x / 40 + 9, z / 40 + 9, s + 202) - .5) * 30;
@@ -308,10 +316,17 @@ function generate(s) {
     const ex = Math.max(0, Math.abs(x - 127.5) - 96), ez = Math.max(0, Math.abs(z - 127.5) - 96);
     const e = Math.hypot(ex, ez) / (24 + vnoise(x / 20, z / 20, s + 8) * 10);
     const isl = 1 - smoothstep(0, 1, e);
-    let h = clamp(Math.floor(5 + (hz - 5) * isl), 2, H - 5);
+    let h = clamp(Math.floor(5 + (hz - 5) * isl), 2, 43);
     const pd = Math.hypot((x - DEEP.x) / DEEP.rx, (z - DEEP.z) / DEEP.rz);
     if (pd < 1) h = Math.min(h, Math.round(1 + Math.max(0, (pd - .55) / .45) ** 1.5 * (h - 1))); // flat floor at y=1, steep walls
+    if (z >= OD) zone = LANDS.zoneAt(x, z);
     const ci = z * W + x; heightMap[ci] = h; zoneMap[ci] = zone;
+    const land = LANDS.column(x, z, s, h);
+    if (land) {
+      heightMap[ci] = land.h; LANDS.fill(x, z, s, land);
+      for (let y = land.h + 1; y <= SEA; y++) world[I(x, y, z)] = B.water;
+      continue;
+    }
     const beach = h <= SEA + 1;
     const pcell = hash2(Math.floor(x / 3), Math.floor(z / 3), s + 99), pcol = 14 + Math.floor(hash2(Math.floor(x / 3) + 5, Math.floor(z / 3) - 3, s + 5) * 10);
     for (let y = 0; y <= h; y++) {
@@ -376,6 +391,7 @@ function generate(s) {
       if (r < .012) { const th = 1 + ((hash2(x, z, s + 16) * 3) | 0); for (let i = 1; i <= th; i++) at(h + i, B.cactus); }
     }
   }
+  LANDS.build(s);
 }
 function setIfAir(x, y, z, id) { if (inB(x, y, z) && world[I(x, y, z)] === 0) world[I(x, y, z)] = id; }
 function tree(x, y, z, s, log, leaves, minH) {
@@ -538,6 +554,9 @@ const sfx = {
   zap() { tone(1200, 0.06, 'square', 0.05, 600); },
   shock() { noiseSfx(0.5, 0.3, 4500); tone(1600, 0.35, 'sawtooth', 0.09, 180); setTimeout(() => tone(2400, 0.2, 'square', 0.06, 700), 90); },
   splash() { noiseSfx(0.35, 0.15, 700); },
+  siren(v = .1) { for (let i = 0; i < 2; i++) setTimeout(() => { tone(430, .5, 'triangle', v, 860); setTimeout(() => tone(860, .5, 'triangle', v, 430), 480); }, i * 980); },
+  crumble() { noiseSfx(0.5, 0.35, 900); tone(90, 0.3, 'square', 0.07, 45); },
+  sizzle() { noiseSfx(0.7, 0.3, 5200); },
   fuse() { noiseSfx(0.08, 0.08, 4000); },
   day() { [392, 523, 659].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.12), i * 150)); },
   night() { [330, 262, 196].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'triangle', 0.12), i * 200)); },
@@ -802,7 +821,7 @@ const MONSTERS = [
   { type: 'spearmonster', name: '메가 손괴물', scale: 25, tile: T.logside, side: 'north', phase: Math.PI, radius: .2 },
   { type: 'bloop', name: '엘그랜', scale: 28, tile: T.gravel, side: 'east', phase: 0, radius: .48 },
 ];
-const PATROL = { east: { cx: W + 30, cz: 128, rx: 12, rz: 75 }, south: { cx: 190, cz: D + 30, rx: 70, rz: 12 }, north: { cx: 190, cz: -30, rx: 70, rz: 12 } };
+const PATROL = { east: { cx: W + 30, cz: 128, rx: 12, rz: 75 }, south: { cx: 250, cz: OD + 32, rx: 38, rz: 12 }, north: { cx: 190, cz: -30, rx: 70, rz: 12 } };
 const monsters = [];
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); }; // 이/가, 은/는
 function initMonsters() {
@@ -810,6 +829,7 @@ function initMonsters() {
   monsters.length = 0;
   for (const def of MONSTERS) addMonster(def);
   addDeep();
+  addSiren();
 }
 function addMonster(def) {
   const g = new THREE.Group();
@@ -828,9 +848,9 @@ function placeMonster(m, t) {
   m.mesh.rotation.y = m.yaw;
 }
 function clampHead(m) {
-  if (m.def.side === 'east') { m.head.x = Math.max(m.head.x, W - 10); m.head.z = clamp(m.head.z, 20, D - 20); }
+  if (m.def.side === 'east') { m.head.x = Math.max(m.head.x, W - 10); m.head.z = clamp(m.head.z, 20, OD - 20); }
   else if (m.def.side === 'north') { m.head.z = Math.min(m.head.z, 4); m.head.x = clamp(m.head.x, 120, W + 40); }
-  else { m.head.z = Math.max(m.head.z, D - 10); m.head.x = clamp(m.head.x, 120, W + 40); }
+  else { m.head.z = clamp(m.head.z, OD - 10, OD + 66); m.head.x = clamp(m.head.x, 205, W + 40); }
 }
 const _seg = new V3();
 function distToMonster(m, p) { // distance from point p to the monster's body line
@@ -840,10 +860,11 @@ function distToMonster(m, p) { // distance from point p to the monster's body li
 }
 function updateMonsters(dt, t) {
   for (const m of monsters) {
+    if (m.def.siren) { updateSiren(m, dt, t); continue; }
     if (m.def.deep) { updateDeep(m, dt, t); continue; }
     if (m.gone > 0) { m.gone -= dt; if (m.gone <= 0) { m.mesh.visible = true; } else continue; }
     const P = PATROL[m.def.side], pp = player.pos;
-    const near = m.def.side === 'east' ? pp.x > W - 35 : m.def.side === 'north' ? pp.z < 35 : pp.z > D - 35;
+    const near = m.def.side === 'east' ? pp.x > W - 35 && pp.z < OD + 10 : m.def.side === 'north' ? pp.z < 35 : pp.z > OD - 35 && pp.z < OD + 95;
     const wet = player.inWater || pp.y < SEA + 1.5;
     const dHead = Math.hypot(pp.x - m.head.x, pp.z - m.head.z);
     const wasHunting = m.hunting;
@@ -974,6 +995,7 @@ function monsterHit(ray, maxT) { // nearest giant the ray touches
   return best ? { mon: best, t: bt } : null;
 }
 function tapMonster(m) {
+  if (m.def.siren) return tapSiren(m);
   if (m.def.deep) { // poking it with your hand counts as touching
     if (m.tapT > 0) return;
     m.tapT = .6;
@@ -997,8 +1019,252 @@ function tapMonster(m) {
   } else { sfx.splash(); m.angry = 1; toast(josa(m.def.name, '이', '가') + ' 휙 피했어요! 🦈 화났어요! (50번에 1번 잡혀요)', 1300); }
 }
 
-// every morning the mountain (zone 0) and the desert (zone 4) grow back. Meadow, forest and snow keep what you built.
-const REGEN_ZONES = [0, 4];
+// ================================================================ CITY GIANT: 왱왱이
+// A walking warning tower: striped legs, a yellow traffic-box body, loudspeaker hands and a flashing dome with two big eyes.
+// It visits the city now and then, strolls along the roads and knocks holes in the towers (they are repaired every morning).
+// It never touches you unless you hit it first.
+const SIREN_NAME = '왱왱이', SIREN_HP = 20;
+const smatRed = new THREE.MeshBasicMaterial({ vertexColors: true }), smatBlue = new THREE.MeshBasicMaterial({ vertexColors: true });
+const matSiren = new THREE.MeshBasicMaterial({ vertexColors: true }); tinted.push(matSiren);
+function sirenModel() {
+  const g = new THREE.Group(), part = (list, mat, x, y, z, parent = g) => { const p = new THREE.Group(); p.position.set(x, y, z); p.add(new THREE.Mesh(geoFrom(list), mat)); parent.add(p); return p; };
+  const W1 = 0xf4f4f0, R1 = 0xe04a3a, Y = 0xf6bd2a, K = 0x2c3036, S = 0x6d7a86, O = 0xff8a2a;
+  const leg = () => [...[0, 1, 2, 3, 4].map(i => bx(0, -.35 - i * .6, 0, .8, .6, .8, i % 2 ? W1 : R1)), bx(0, -3.2, .15, 1.15, .4, 1.4, K)];
+  const legs = [part(leg(), matSiren, -.8, 3.4, 0), part(leg(), matSiren, .8, 3.4, 0)];
+  part([bx(0, .1, 0, 2.6, .4, 1.5, K), bx(0, 1.6, 0, 2.9, 2.7, 1.7, Y), bx(0, .55, .01, 2.94, .3, 1.72, K), bx(0, 2.65, .01, 2.94, .3, 1.72, K),
+    bx(-.75, 1.6, .87, .8, .8, .06, K), bx(-.75, 1.6, .91, .5, .5, .06, S), bx(.7, 1.9, .87, .32, .32, .08, 0xe04a3a), bx(.7, 1.5, .87, .32, .32, .08, 0xf6e04a), bx(.7, 1.1, .87, .32, .32, .08, 0x4fc85a),
+    bx(0, 1.6, -.9, 1.2, 1.4, .2, S)], matSiren, 0, 3.4, 0);
+  const arm = () => [bx(0, 0, 0, .7, .7, .8, K), bx(0, -1.2, 0, .5, 2, .5, S), bx(0, -2.3, 0, .7, .3, .7, K), bx(0, -2.6, 0, .9, .4, .9, O), bx(0, -2.95, 0, 1.25, .35, 1.25, O), bx(0, -3.25, 0, 1.6, .3, 1.6, W1), bx(0, -3.42, 0, 1.3, .06, 1.3, K)];
+  const arms = [part(arm(), matSiren, -1.85, 5.9, 0), part(arm(), matSiren, 1.85, 5.9, 0)];
+  const head = part([bx(0, .15, 0, .7, .4, .7, S), bx(0, .75, 0, 2.1, .9, 1.6, S), bx(0, .42, .82, .9, .1, .06, K), bx(-.42, .36 + .14, .82, .1, .12, .06, K), bx(.42, .36 + .14, .82, .1, .12, .06, K), bx(0, 1.23, 0, 1.9, .12, 1.5, K)], matSiren, 0, 6.4, 0);
+  head.add(new THREE.Mesh(geoFrom([bx(-.5, .85, .82, .62, .56, .06, 0xffffff), bx(.5, .85, .82, .62, .56, .06, 0xffffff), bx(-.44, .83, .86, .26, .3, .06, 0x1b1b1b), bx(.56 - .12, .83, .86, .26, .3, .06, 0x1b1b1b)]), matGlowSpots));
+  const dome = new THREE.Group(); dome.position.set(0, 1.3, 0); head.add(dome);
+  dome.add(new THREE.Mesh(geoFrom([bx(-.42, .32, 0, .8, .64, 1.1, 0xff4040), bx(-.3, .68, 0, .5, .12, .7, 0xff7070)]), smatRed), new THREE.Mesh(geoFrom([bx(.42, .32, 0, .8, .64, 1.1, 0x4a7bff), bx(.3, .68, 0, .5, .12, .7, 0x7aa0ff)]), smatBlue));
+  return { g, legs, arms, head, dome };
+}
+function addSiren() {
+  const M = sirenModel(); scene.add(M.g); M.g.visible = false;
+  monsters.push({ def: { type: 'siren', name: SIREN_NAME, siren: true }, mesh: M.g, M, pos: new V3(0, LANDS.CITY.y + 1, 0), yaw: 0, gone: 25 + rand() * 35, stay: 0, hp: SIREN_HP, angry: 0, node: [0, 0], to: null, smashT: 0, act: null, hitCd: 0, tapT: 0, wail: 0, hurtT: 0, bomb: 0, clearT: 0, walk: 0 });
+}
+const sirenOut = () => monsters.find(m => m.def.siren && m.gone <= 0);
+function sirenLeave(m, msg, wait) { m.gone = wait; m.angry = 0; m.act = null; m.bomb = 0; m.mesh.visible = false; if (msg) toast(msg, 2600); }
+function sirenArrive(m) {
+  const { RX, RZ } = LANDS; let best = null, bd = -1;
+  for (let k = 0; k < 12; k++) { const i = (rand() * 4) | 0, j = (rand() * 4) | 0, d = Math.hypot(RX[i] - player.pos.x, RZ[j] - player.pos.z), v = d < 18 ? 0 : 100 - Math.abs(d - 35); if (v > bd) { bd = v; best = [i, j]; } }
+  m.node = best; m.to = null; m.pos.set(RX[best[0]] + .5, LANDS.CITY.y + 1, RZ[best[1]] + .5);
+  m.gone = 0; m.stay = 110 + rand() * 50; m.hp = SIREN_HP; m.smashT = 7 + rand() * 5; m.angry = 0; m.act = null; m.mesh.visible = true;
+  toast('🚨 왱왱왱~ 도시에 ' + josa(SIREN_NAME, '이', '가') + ' 나타났어요! 먼저 건드리지 않으면 괜찮아요', 3500); sfx.siren(.1);
+}
+function clearBody(m) { // off the road it pushes straight through walls
+  let n = 0;
+  const X = Math.floor(m.pos.x), Z = Math.floor(m.pos.z), Y = LANDS.CITY.y + 1;
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let y = Y; y < Y + 8; y++) {
+    const id = get(X + dx, y, Z + dz); if (!id || id === B.water || BL[id].unbreak) continue;
+    if (n++ < 6) burst(X + dx + .5, y + .5, Z + dz + .5, blockColor(id), 4, 3, .3, 4, 12, .9);
+    setBlock(X + dx, y, Z + dz, 0);
+  }
+  if (n) sfx.crumble();
+}
+function sirenSmash(m, x, y, z) {
+  let n = 0;
+  for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) for (let dz = -3; dz <= 3; dz++) {
+    const d = Math.hypot(dx, dy, dz); if (d > 3.1 || (d > 2.2 && rand() < .5) || y + dy <= LANDS.CITY.y) continue;
+    const id = get(x + dx, y + dy, z + dz); if (!id || id === B.water || BL[id].unbreak) continue;
+    if (n++ % 3 === 0) burst(x + dx + .5, y + dy + .5, z + dz + .5, blockColor(id), 3, 4, .4, 5, 13, 1.2);
+    setBlock(x + dx, y + dy, z + dz, 0);
+  }
+  burst(x + .5, y + .5, z + .5, 0xb0b0b0, 22, 4, .6, 3, 1, 1.6);
+  const d = player.pos.distanceTo(m.pos); if (d < 50) { sfx.boom(); shake = Math.max(shake, .35 * (1 - d / 50)); }
+}
+function findSmash(m) { // nearest tower wall beside the road
+  let best = null;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const y = LANDS.CITY.y + 5 + ((rand() * 4) | 0);
+    for (let k = 3; k <= 7; k++) {
+      const x = Math.floor(m.pos.x) + dx * k, z = Math.floor(m.pos.z) + dz * k, id = get(x, y, z);
+      if (!id || BL[id].shape !== 'cube' || isTreeish(id)) continue;
+      if (Math.hypot(x - player.pos.x, z - player.pos.z) > 6 && (!best || k < best.k)) best = { x, y, z, k };
+      break;
+    }
+  }
+  return best;
+}
+function hitSiren(m, dmg) {
+  if (m.gone > 0) return;
+  m.hp -= dmg; m.hurtT = .25; sfx.hit();
+  burst(m.pos.x, m.pos.y + 4.5, m.pos.z, 0xf6bd2a, 10, 3, .2, 3);
+  if (m.hp <= 0) {
+    for (let y = 1; y < 8; y += 1.5) burst(m.pos.x, m.pos.y + y, m.pos.z, [0xf6bd2a, 0xe04a3a, 0xf4f4f0, 0x6d7a86][(y | 0) % 4], 16, 5, .4, 6, 10, 1.4);
+    sfx.boom(); addItem(B.iron, 5, true); addItem(B.gold, 3, true); addItem(B.streetlamp, 2, true);
+    sirenLeave(m, '⭐ ' + josa(SIREN_NAME, '을', '를') + ' 물리쳤어요! 철 5개, 금 3개, 가로등 2개를 받았어요', 240 + rand() * 120); return;
+  }
+  if (m.angry <= 0) { toast('😠 ' + josa(SIREN_NAME, '이', '가') + ' 화났어요! 도시 밖으로 도망가면 진정해요', 2600); sfx.siren(.16); }
+  m.angry = 30; m.act = null;
+}
+function tapSiren(m) {
+  if (m.tapT > 0) return; m.tapT = .3;
+  const d = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z);
+  if (d > 6.5) { toast(josa(SIREN_NAME, '은', '는') + ' 먼저 건드리지 않으면 착해요! 멀리서 구경해요 👀', 1800); return; }
+  if (cur() === B.tnt && has(B.tnt)) { if (m.bomb > 0) return; useItem(B.tnt); m.bomb = 2; sfx.place(B.tnt); toast('🧨 다이너마이트를 붙였어요! 2초 뒤 펑! 도망가요!', 1800); return; }
+  const id = cur(); sfx.swing(); hitSiren(m, id && BL[id].tool === 'sword' ? 1 : .5);
+}
+function sirenBox(m, p) { return m.gone <= 0 && Math.abs(p.x - m.pos.x) < 1.9 && Math.abs(p.z - m.pos.z) < 1.9 && p.y > m.pos.y && p.y < m.pos.y + 8.5; }
+function updateSiren(m, dt, t) {
+  const C = LANDS.CITY, pp = player.pos, near = LANDS.inCity(pp.x, pp.z, 40);
+  if (m.gone > 0) { if (near) m.gone -= dt; if (m.gone <= 0) sirenArrive(m); return; }
+  if (!LANDS.inCity(pp.x, pp.z, 110)) { sirenLeave(m, '', 20 + rand() * 40); return; }
+  m.stay -= dt; m.tapT -= dt; m.hitCd -= dt; m.hurtT -= dt; m.wail -= dt; m.clearT -= dt;
+  if (m.stay <= 0 && m.angry <= 0) { sirenLeave(m, '👋 ' + josa(SIREN_NAME, '이', '가') + ' 집에 돌아갔어요', 100 + rand() * 120); return; }
+  if (m.bomb > 0) {
+    m.bomb -= dt; if (rand() < dt * 20) burst(m.pos.x, m.pos.y + 4, m.pos.z + 1, 0xffd040, 2, .8, .12, 2, 3, .4); if (rand() < dt * 6) sfx.fuse();
+    if (m.bomb <= 0) { explode(Math.floor(m.pos.x), Math.floor(m.pos.y + 3), Math.floor(m.pos.z)); if (m.gone > 0) return; }
+  }
+  const dist = Math.hypot(pp.x - m.pos.x, pp.z - m.pos.z);
+  if (m.wail <= 0) { m.wail = m.angry > 0 ? 2.4 : 6; if (dist < 70) sfx.siren(.1 * (1 - dist / 80)); }
+  let sp = 0, tx = m.pos.x, tz = m.pos.z, swingArm = 0;
+  if (m.angry > 0) {
+    m.angry -= dt;
+    if (player.dead || !LANDS.inCity(pp.x, pp.z, 4) || m.angry <= 0) { m.angry = 0; m.to = null; m.smashT = 8; if (!player.dead) toast('😌 ' + josa(SIREN_NAME, '이', '가') + ' 진정했어요', 1800); }
+    else {
+      tx = pp.x; tz = pp.z; sp = dist > 2.6 ? 3.6 : 0; // a bit slower than you, so running away works
+      if (dist < 3.6 && pp.y < m.pos.y + 7 && m.hitCd <= 0) {
+        m.hitCd = 2.2; player.invul = 0; hurtPlayer(2); sfx.boom();
+        const l = dist || 1; player.vel.x = (pp.x - m.pos.x) / l * 13; player.vel.z = (pp.z - m.pos.z) / l * 13; player.vel.y = 6;
+      }
+      swingArm = clamp((m.hitCd - 1.6) / .6, 0, 1);
+    }
+  } else if (m.act) { // smashing a tower: lift both loudspeakers, then hit
+    m.act.t -= dt; tx = m.act.x + .5; tz = m.act.z + .5; swingArm = m.act.t > .35 ? Math.min(1, (1.7 - m.act.t) / .8) : m.act.t / .35;
+    if (m.act.t <= .35 && !m.act.done) { m.act.done = true; if (Math.hypot(m.act.x - pp.x, m.act.z - pp.z) > 4.5) sirenSmash(m, m.act.x, m.act.y, m.act.z); }
+    if (m.act.t <= 0) m.act = null;
+  } else {
+    m.smashT -= dt;
+    if (m.smashT <= 0) { const q = findSmash(m); if (q) { m.act = { ...q, t: 1.7 }; m.smashT = 12 + rand() * 12; if (dist < 60) sfx.siren(.12); } else m.smashT = 1; }
+    if (!m.to) { // next crossing
+      const [i, j] = m.node, o = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < 4 && b < 4 && !(m.prev && a === m.prev[0] && b === m.prev[1]));
+      m.to = o[(rand() * o.length) | 0];
+      const nx = LANDS.RX[i] + .5, nz = LANDS.RZ[j] + .5;
+      if (Math.hypot(nx - m.pos.x, nz - m.pos.z) > 3) { let bd = 1e9; LANDS.RX.forEach((x, a) => LANDS.RZ.forEach((z, b) => { const d = Math.hypot(x - m.pos.x, z - m.pos.z); if (d < bd) { bd = d; m.to = [a, b]; } })); }
+    }
+    tx = LANDS.RX[m.to[0]] + .5; tz = LANDS.RZ[m.to[1]] + .5; sp = 2.2;
+    if (Math.hypot(tx - m.pos.x, tz - m.pos.z) < .3) { m.prev = m.node; m.node = m.to; m.to = null; sp = 0; }
+  }
+  const want = Math.atan2(tx - m.pos.x, tz - m.pos.z); let dy = want - m.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  if (Math.hypot(tx - m.pos.x, tz - m.pos.z) > .2) m.yaw += clamp(dy, -1, 1) * Math.min(1, dt * 4);
+  if (sp && Math.abs(dy) < 1.2) {
+    const l = Math.hypot(tx - m.pos.x, tz - m.pos.z) || 1, st = Math.min(l, sp * dt);
+    m.pos.x = clamp(m.pos.x + (tx - m.pos.x) / l * st, C.x0 + 2, C.x1 - 2); m.pos.z = clamp(m.pos.z + (tz - m.pos.z) / l * st, C.z0 + 2, C.z1 - 2);
+    const b4 = Math.sin(m.walk); m.walk += dt * (1.2 + sp * .55); if (b4 * Math.sin(m.walk) < 0 && dist < 28) { noiseSfx(.16, .22 * (1 - dist / 30), 260); if (dist < 12) shake = Math.max(shake, .05); }
+    if (m.clearT <= 0) { m.clearT = .3; clearBody(m); }
+  }
+  const M = m.M, w = sp ? Math.sin(m.walk) : 0;
+  M.g.position.set(m.pos.x, m.pos.y + Math.abs(w) * .08, m.pos.z); M.g.rotation.y = m.yaw;
+  M.legs[0].rotation.x = w * .45; M.legs[1].rotation.x = -w * .45;
+  M.arms[0].rotation.x = -w * .35 - swingArm * 2.3; M.arms[1].rotation.x = w * .35 - swingArm * 2.3;
+  M.head.rotation.y = m.angry > 0 || m.act ? 0 : Math.sin(t * .7) * .5; M.dome.rotation.y = 0;
+  const f = Math.sin(t * (m.angry > 0 ? 16 : 7)) > 0; smatRed.color.setScalar(f ? 1.25 : .35); smatBlue.color.setScalar(f ? .35 : 1.25);
+  if (m.hurtT > 0) matSiren.color.setRGB(1, .4, .4); // updateSky sets the normal colour again on the next frame
+  M.g.updateMatrixWorld(true);
+}
+
+// ================================================================ VOLCANO: smoke, sparks and hot lava
+let smokeT = 0;
+function updateVolcano(dt) {
+  const V = LANDS.VOL, d = Math.hypot(player.pos.x - V.x, player.pos.z - V.z);
+  if (d > 150) return;
+  smokeT -= dt; if (smokeT > 0) return; smokeT = .22;
+  for (const [x, y, z, n] of LANDS.VENTS) {
+    if (n > 1) { burst(x + (rand() - .5) * 8, y, z + (rand() - .5) * 8, rand() < .5 ? 0x4a4448 : 0x6a6468, 1, .7, 3, 3, -1.2, 6); burst(x + (rand() - .5) * 8, y - 1, z + (rand() - .5) * 8, rand() < .5 ? 0xff8a20 : 0xffd040, 1, 2, .3, 7, 7, 1.6); }
+    else if (rand() < .5) burst(x + .5, y, z + .5, 0xd8d4d0, 1, .3, 1.1, 1.5, -.8, 3.5);
+  }
+}
+let fling = null; // flying in an arc from the lava to safe ground
+function updateFling(dt) {
+  const F = fling, k = Math.min(1, (F.t += dt) / F.T), p = player.pos;
+  p.lerpVectors(F.a, F.b, k); p.y += Math.sin(k * Math.PI) * F.h; player.vel.set(0, 0, 0); player.onGround = false; player.inWater = false;
+  if (k >= 1) fling = null;
+}
+function touchLava() { // hot! one heart, and it throws you to the nearest safe ground
+  const p = player.pos, X = Math.floor(p.x), Z = Math.floor(p.z), Y = Math.floor(p.y - .05);
+  let hot = false;
+  for (const [a, b] of [[0, 0], [.28, 0], [-.28, 0], [0, .28], [0, -.28]]) { const id = get(Math.floor(p.x + a), Y, Math.floor(p.z + b)); if (id && BL[id].hot) hot = true; }
+  if (!hot || !player.onGround) return;
+  let best = null, bd = 1e9;
+  for (let dx = -14; dx <= 14; dx++) for (let dz = -14; dz <= 14; dz++) {
+    if (!inB(X + dx, 1, Z + dz)) continue;
+    const y = groundY(X + dx, Z + dz); if (y < SEA || y > Y + 7 || BL[get(X + dx, y, Z + dz)].hot || get(X + dx, y + 1, Z + dz) === B.water || isSolid(get(X + dx, y + 1, Z + dz)) || isSolid(get(X + dx, y + 2, Z + dz))) continue;
+    const d = Math.hypot(dx, dz) + Math.abs(y - Y) * .4; if (d < bd) { bd = d; best = new V3(X + dx + .5, y + 1.02, Z + dz + .5); }
+  }
+  hurtPlayer(1); sfx.sizzle(); burst(p.x, p.y + .2, p.z, 0xff8a20, 14, 2, .16, 4); toast('🌋 앗 뜨거워! 용암은 밟지 마세요!', 1500);
+  if (player.dead) return;
+  if (best) fling = { a: p.clone(), b: best, t: 0, T: .7 + p.distanceTo(best) * .03, h: 3 + Math.max(0, best.y - p.y) * .5 }; else player.vel.y = 13.5;
+}
+
+// ================================================================ BOAT
+// The boat stays in the bag: tap the sea with it to sail, jump to get off.
+const boat = { on: false, yaw: 0, push: 0, wait: 0, mesh: null };
+function boatMesh() {
+  const wood = 0xcc9c5e, dark = 0x9a6a38, L = [];
+  L.push([-.6, -.35, -1.2, .6, -.02, 1.2, dark], [-.78, -.25, -1.3, -.6, .42, 1.3, wood], [.6, -.25, -1.3, .78, .42, 1.3, wood], [-.78, -.25, -1.45, .78, .42, -1.25, wood], [-.62, -.2, 1.25, .62, .46, 1.5, wood], [-.35, -.1, 1.5, .35, .52, 1.75, wood],
+    [-.6, .1, -.75, .6, .2, -.35, dark], [-.04, .4, 1.55, .04, 1.5, 1.63, dark], [.04, 1.02, 1.57, .62, 1.45, 1.61, 0xe53935]);
+  const m = new THREE.Mesh(geoTiled(L, T.plank), matMonster); m.visible = false; scene.add(m); return m;
+}
+function canFloat(x, z) {
+  for (const [a, b] of [[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]]) {
+    const X = Math.floor(x + a), Z = Math.floor(z + b);
+    if (X < 0 || Z < 0 || X >= W || Z >= D || get(X, SEA, Z) !== B.water) return false;
+    for (let y = SEA + 1; y <= SEA + 3; y++) if (isSolid(get(X, y, Z))) return false;
+  }
+  return true;
+}
+function boardBoat(hit) {
+  if (boat.on) { toast('점프 버튼을 누르면 배에서 내려요 ⛵', 1500); return; }
+  let x = player.pos.x, z = player.pos.z;
+  if (!(player.inWater && canFloat(x, z))) {
+    if (!hit || hit.id !== B.water || hit.y !== SEA) { toast('⛵ 바다 물을 톡! 눌러서 배를 띄워요', 1800); return; }
+    x = hit.x + .5; z = hit.z + .5;
+    if (!canFloat(x, z)) { let ok = false; for (let r = 1; r < 5 && !ok; r++) for (let a = 0; a < 12 && !ok; a++) { const X = hit.x + .5 + Math.cos(a * .5236) * r, Z = hit.z + .5 + Math.sin(a * .5236) * r; if (canFloat(X, Z)) { x = X; z = Z; ok = true; } } if (!ok) { toast('⛵ 물이 더 넓은 곳에서 띄워요', 1600); return; } }
+  }
+  if (!boat.mesh) boat.mesh = boatMesh();
+  boat.on = true; boat.push = 0; boat.wait = .4; boat.yaw = yaw + Math.PI; boat.mesh.visible = true;
+  player.pos.set(x, SEA + .95, z); player.vel.set(0, 0, 0); player.inWater = false; player.air = 10;
+  doSwing('place'); sfx.splash(); burst(x, SEA + 1, z, 0x9ad8ff, 20, 3, .16, 3); toast('⛵ 출발! 점프 버튼을 누르면 내려요', 2400);
+}
+function leaveBoat(dx, dz) { // step onto the nearest shore, or hop into the water
+  const p = player.pos; let best = null, bs = 1e9;
+  for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) {
+    const X = Math.floor(p.x) + a, Z = Math.floor(p.z) + b, d = Math.hypot(X + .5 - p.x, Z + .5 - p.z); if (d > 4 || !inB(X, 1, Z)) continue;
+    let y = SEA + 4; while (y >= SEA && !isSolid(get(X, y, Z))) y--;
+    if (y < SEA || y > SEA + 3 || BL[get(X, y, Z)].hot || isSolid(get(X, y + 1, Z)) || isSolid(get(X, y + 2, Z))) continue;
+    const sc = d - (dx || dz ? ((X + .5 - p.x) * dx + (Z + .5 - p.z) * dz) / (d || 1) * 2 : 0);
+    if (sc < bs) { bs = sc; best = [X + .5, y + 1, Z + .5]; }
+  }
+  boat.on = false; if (boat.mesh) boat.mesh.visible = false;
+  if (best) p.set(best[0], best[1] + .02, best[2]); else p.y = SEA + .6;
+  player.vel.set(0, 0, 0); sfx.splash(); return !!best;
+}
+function updateBoat(dt, f, s) {
+  const p = player.pos, sp = 8.5, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const wx = (fx * f + rx * s) * sp, wz = (fz * f + rz * s) * sp, k = 1 - Math.pow(.12, dt);
+  player.vel.x += (wx - player.vel.x) * k; player.vel.z += (wz - player.vel.z) * k; player.vel.y = 0;
+  player.onGround = false; player.inWater = false; boat.wait -= dt;
+  let hit = false;
+  if (canFloat(p.x + player.vel.x * dt, p.z)) p.x += player.vel.x * dt; else { player.vel.x = 0; hit = true; }
+  if (canFloat(p.x, p.z + player.vel.z * dt)) p.z += player.vel.z * dt; else { player.vel.z = 0; hit = true; }
+  const v = Math.hypot(player.vel.x, player.vel.z), t = performance.now() / 1000;
+  p.y = SEA + .95 + Math.sin(t * 1.8) * .04;
+  if (v > .6) { let dy = Math.atan2(player.vel.x, player.vel.z) - boat.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); boat.yaw += dy * Math.min(1, dt * 3.5); if (rand() < dt * v * 2) burst(p.x - Math.sin(boat.yaw) * 1.5, SEA + .95, p.z - Math.cos(boat.yaw) * 1.5, 0xe8f6ff, 1, .8, .16, 1, 5, .7); }
+  boat.mesh.position.set(p.x, p.y + .06, p.z); boat.mesh.rotation.set(Math.sin(t * 1.4) * .02, boat.yaw, Math.sin(t * 1.1) * .03);
+  boat.push = hit && (f || s) ? boat.push + dt : 0;
+  const jump = jumpHeld || keys.Space;
+  if (boat.wait <= 0 && (jump || boat.push > .35)) { // jump, or keep pushing against the shore
+    const l = Math.hypot(wx, wz) || 1; if (jump) { leaveBoat(wx / l, wz / l); jumpHeld = false; keys.Space = false; }
+    else { boat.push = 0; const y = groundY(clamp(Math.floor(p.x + wx / l * 2), 0, W - 1), clamp(Math.floor(p.z + wz / l * 2), 0, D - 1)); if (y >= SEA && y <= SEA + 3) leaveBoat(wx / l, wz / l); }
+  }
+}
+
+// every morning the mountain (0), the desert (4), the volcano island (5) and the city (6) grow back. Meadow, forest and snow keep what you built.
+const REGEN_ZONES = [0, 4, 5, 6];
 function regenZones() {
   if (!baseWorld) return 0;
   let n = 0;
@@ -1031,7 +1297,7 @@ function updateZombieSpawns(dt) {
     const x = Math.floor(player.pos.x + Math.cos(a) * r), z = Math.floor(player.pos.z + Math.sin(a) * r);
     if (x < 2 || z < 2 || x >= W - 2 || z >= D - 2) continue;
     const y = groundY(x, z);
-    if (y <= SEA || isSolid(get(x, y + 1, z)) || isSolid(get(x, y + 2, z)) || nearLight(x, y, z, -1)) continue;
+    if (y <= SEA || isSolid(get(x, y + 1, z)) || isSolid(get(x, y + 2, z)) || nearLight(x, y, z, -1) || BL[get(x, y, z)].hot) continue;
     const m = new Mob(rand() < .35 ? 'creep' : 'zombie', x + .5, y + 1, z + .5); m.id = rand() * 6; burst(x + .5, y + 1.2, z + .5, 0x6abf5a, 10, 1, .2, 2, 3);
     return;
   }
@@ -1077,6 +1343,7 @@ function updateProjectiles(dt) {
             damageZombie(m, p.dmg, p.vel.x, p.vel.z); dead = true; break;
           }
         }
+        if (!dead && p.kind === 'arrow') { const g = sirenOut(); if (g && sirenBox(g, p.pos)) { hitSiren(g, p.dmg); dead = true; } }
         if (dead) break;
         const id = get(Math.floor(p.pos.x), Math.floor(p.pos.y), Math.floor(p.pos.z));
         if (isSolid(id) || (id && id !== B.water && BL[id].shape === 'cube')) {
@@ -1264,6 +1531,8 @@ const HELP = [
   ['🏞️', '땅을 파고 물을 부어 연못을 만들고, 잡은 물고기를 물에 넣어 줘요'], ['🦈', '상어나 바다 괴물은 건드리면 화나서 계속 물어요! 땅으로 올라가면 진정해요'],
   ['🐋', '사막 바다엔 블룹, 초원 바다엔 엘그랜, 눈 나라 바다엔 메가 손괴물이 살아요! 멀리서 구경해요'], ['💥', '괴물 가까이 헤엄치면 하트가 3~4개 깎여요'], ['💡', '초원 바다 깊은 구덩이엔 전구 달팽이가 살아요! 쫓아오진 않지만 만지면 찌릿 ⚡ 하트 3개'],
   ['🎯', '블룹은 톡 누르면 50번에 1번 잡을 수 있어요'],
+  ['🌋', '숲 아래쪽 땅길을 따라가면 화산섬! 빙글빙글 길로 꼭대기까지 올라가요. 용암은 뜨거워요'], ['🏙️', '사막 아래쪽 긴 다리를 건너면 도시! 빌딩 문으로 들어가면 계단으로 옥상까지 가요'],
+  ['⛵', '판자 20개로 나무배를 만들어 들고 바다를 톡! 점프하면 내려요'], ['🚨', '도시에 가끔 왱왱이가 나타나 빌딩을 부숴요. 먼저 때리지 않으면 공격하지 않아요'], ['🌅', '산, 사막, 화산섬, 도시는 아침마다 처음 모습으로 돌아와요'],
   ['🌸', '양털 + 꽃 = 색깔 블록!'], ['🧨', '다이너마이트는 놓으면 2초 뒤 펑! 멀리 떨어져요'], ['🧟', '다이너마이트를 들고 좀비나 크립펑펑이를 누르면 몸에 붙어요! 한 방에 펑'],
 ];
 let bookTab = '블록';
@@ -1336,6 +1605,7 @@ function planAt(sx, sy, alt) {
   const o = raycaster.ray.origin, d = raycaster.ray.direction;
   const item = cur(), tool = item && BL[item].tool, animal = item && BL[item].animal;
   if (tool === 'bow' && !alt) return { k: 'bow', o: o.clone(), d: d.clone() };
+  if (tool === 'boat' && !alt && !boat.on) return { k: 'boat', hit: voxelRay(o, d, 7, true) };
   const m = alt ? (mode === 'mine' ? 'place' : 'mine') : mode;
   const camWet = get(Math.floor(o.x), Math.floor(o.y), Math.floor(o.z)) === B.water;
   const solidHit = voxelRay(o, d, 7);
@@ -1380,6 +1650,7 @@ function act(sx, sy, alt) {
     case 'mob':
       if (cur() === B.tnt && has(B.tnt) && p.mob.M.hostile) { doSwing('place'); return stickTnt(p.mob); }
       doSwing('mine'); sfx.swing(); return tapMob(p.mob, p.tool);
+    case 'boat': return boardBoat(p.hit);
     case 'monster': doSwing('mine'); return tapMonster(p.mon);
     case 'release': doSwing('place'); return releaseAnimal(p.hit, p.item);
     case 'none': doSwing('mine'); sfx.swing(); return;
@@ -1392,7 +1663,7 @@ function act(sx, sy, alt) {
     case 'mine': doSwing('mine'); return mine(p.hit);
     case 'use': doSwing('place'); return useBlock(p.hit);
     case 'noitem': toast('🎒 가방에서 블록을 골라요', 1500); return;
-    case 'notplace': toast(BL[p.sel].tool ? '들고 좀비를 눌러요!' : '만들기 재료예요 📖', 1500); return;
+    case 'notplace': toast(BL[p.sel].tool === 'boat' ? '점프 버튼을 누르면 배에서 내려요 ⛵' : BL[p.sel].tool ? '들고 좀비를 눌러요!' : '만들기 재료예요 📖', 1500); return;
     case 'blocked': return;
     case 'place': if (!p.ok) { toast(p.why, 1300); return; } doSwing('place'); return doPlace(p);
   }
@@ -1565,6 +1836,7 @@ function explode(cx, cy, cz) {
   const pd = player.pos.distanceTo(c);
   shake = Math.max(shake, pd < 20 ? 0.6 * (1 - pd / 20) + .1 : 0);
   if (pd < 4.5) { hurtPlayer(2); const k = player.pos.clone().sub(c).normalize().multiplyScalar(10); player.vel.x += k.x; player.vel.z += k.z; player.vel.y = 7; }
+  const sg = sirenOut(); if (sg && Math.hypot(sg.pos.x - c.x, sg.pos.z - c.z) < 5.5) hitSiren(sg, 10);
   for (const m of mobs.slice()) {
     const d = m.center().distanceTo(c); if (d > 5) continue;
     if (m.M.hostile) { poof(m, 0x6abf5a); m.remove(); }
@@ -1580,6 +1852,8 @@ function hurtPlayer(n) {
   if (player.hp <= 0) die();
 }
 function die() {
+  fling = null;
+  if (boat.on) leaveBoat(0, 0);
   player.dead = true; player.hp = 0; renderStatus();
   setTimeout(() => $('dead').classList.remove('hidden'), 500);
 }
@@ -1587,6 +1861,7 @@ $('btnRespawn').addEventListener('click', () => {
   $('dead').classList.add('hidden');
   mobs.filter(m => m.M.hostile).forEach(m => m.remove());
   player.pos.copy(spawn); player.vel.set(0, 0, 0); player.hp = 10; player.air = 10; player.dead = false; zombieGrace = 25;
+  for (let n = 0; boxHits(player) && n < 60; n++) player.pos.y += 1; // the bed was in a place that grew back
   sfx.day();
 });
 
@@ -1663,12 +1938,15 @@ function updatePlayer(dt) {
   if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
   if (keys.KeyD || keys.ArrowRight) s += 1; if (keys.KeyA || keys.ArrowLeft) s -= 1;
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-  moving = l > 0.1 && player.onGround;
+  moving = l > 0.1 && player.onGround && !boat.on;
   const speed = player.inWater ? 2.6 : 4.4;
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
   const wx = (fx * f + rx * s) * speed, wz = (fz * f + rz * s) * speed;
   const k = 1 - Math.pow(player.onGround ? 0.0005 : 0.05, dt);
   player.vel.x += (wx - player.vel.x) * k; player.vel.z += (wz - player.vel.z) * k;
+  if (fling) updateFling(dt);
+  else if (boat.on) updateBoat(dt, f, s);
+  else {
   const jump = jumpHeld || keys.Space;
   if (jump && player.onGround && !player.inWater) player.vel.y = 8.2;
   if (jump && player.inWater) player.vel.y = Math.min(player.vel.y + 30 * dt, 3.6);
@@ -1676,6 +1954,8 @@ function updatePlayer(dt) {
   const hit = physics(player, dt);
   if (hit && (f || s)) tryAutoJump(player, wx, wz);
   if (player.inWater && !wasWater && player.vel.y < -3) sfx.splash();
+  if (player.pos.z > OD) touchLava();
+  }
   player.pos.x = clamp(player.pos.x, .4, W - .4); player.pos.z = clamp(player.pos.z, .4, D - .4);
   if (player.pos.y < -10) { player.pos.copy(spawn); player.vel.set(0, 0, 0); }
 
@@ -1720,6 +2000,7 @@ function updateSky(dt, headWet) {
     else m.color.setRGB(l, l, lb);
   }
   const hid = cur(), handLight = hid && BL[hid].light;
+  heldRoot.visible = !boat.on; // both hands are busy in the boat
   matHeld.color.setScalar(handLight ? 1 : Math.max(l, .75));
   const tt = performance.now() / 1000;
   uFlick.value = .93 + Math.sin(tt * 13) * Math.sin(tt * 7.3) * .07;
@@ -1734,7 +2015,7 @@ function updateSky(dt, headWet) {
   clouds.position.x = ((performance.now() / 1000 * 0.8) % 420) - 80;
   const n = isNight();
   if (n && !wasNight) { toast('밤이 됐어요! 좀비와 크립펑펑이 조심! 🧟💥', 3000); sfx.night(); }
-  if (!n && wasNight) { const r = regenZones(); toast(r ? '아침이 밝았어요! ☀️ 산과 사막이 다시 자랐어요 ⛰️🏜️' : '아침이 밝았어요! ☀️', 2800); sfx.day(); }
+  if (!n && wasNight) { const r = regenZones(); toast(r ? '아침이 밝았어요! ☀️ 산, 사막, 화산섬, 도시가 새것처럼 돌아왔어요 🌋🏙️' : '아침이 밝았어요! ☀️', 2800); sfx.day(); }
   wasNight = n;
   $('clock').textContent = n ? '🌙' : (time > 0.52 ? '🌇' : '☀️');
 }
@@ -1788,9 +2069,12 @@ function drawMinimap() {
   const cw = Math.round(mmCanvas.clientWidth * Math.min(2, devicePixelRatio || 1));
   if (mmCanvas.width !== cw) { mmCanvas.width = cw; mmCanvas.height = cw; }
   if (mmDirty) { mmOffCtx.putImageData(mmImg, 0, 0); mmDirty = false; }
-  const ctx = mmCtx, sc = cw / W;
+  const ctx = mmCtx, span = big ? D : 150, sc = cw / span; // blocks shown from side to side
+  const vx = big ? (W - D) / 2 : player.pos.x - span / 2, vz = big ? 0 : player.pos.z - span / 2;
+  ctx.fillStyle = '#1f5fb0'; ctx.fillRect(0, 0, cw, cw);
+  ctx.save(); ctx.translate(-vx * sc, -vz * sc);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(mmOff, 0, 0, cw, cw);
+  ctx.drawImage(mmOff, 0, 0, W * sc, D * sc);
   if (big) {
     ctx.font = `bold ${Math.round(cw / 26)}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.fillStyle = '#fff';
     ZONE_NAMES.forEach((n, i) => { const [x, z] = ZONE_CENTERS[i]; ctx.strokeText(n, x * sc, z * sc); ctx.fillText(n, x * sc, z * sc); });
@@ -1800,10 +2084,12 @@ function drawMinimap() {
   }
   ctx.fillStyle = '#ff2a2a';
   for (const m of mobs) if (m.M.hostile) { ctx.fillStyle = m.type === 'creep' ? '#7dff6a' : '#ff2a2a'; ctx.beginPath(); ctx.arc(m.pos.x * sc, m.pos.z * sc, Math.max(2.5, cw / 90), 0, 7); ctx.fill(); }
+  for (const m of monsters) if (m.def.siren && m.gone <= 0) { ctx.fillStyle = '#ff9d2a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(m.pos.x * sc, m.pos.z * sc, Math.max(4, cw / 45), 0, 7); ctx.fill(); ctx.stroke(); }
   const px = player.pos.x * sc, pz = player.pos.z * sc, a = Math.atan2(-Math.cos(yaw), -Math.sin(yaw)), s = Math.max(6, cw / 30);
   ctx.save(); ctx.translate(px, pz); ctx.rotate(a);
   ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, s * .65); ctx.lineTo(-s * .35, 0); ctx.lineTo(-s * .7, -s * .65); ctx.closePath();
   ctx.fillStyle = '#ffeb3b'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke(); ctx.restore();
+  ctx.restore();
   const zx = clamp(Math.floor(player.pos.x), 0, W - 1), zz = clamp(Math.floor(player.pos.z), 0, D - 1);
   $('zoneName').textContent = groundY(zx, zz) < 0 && player.pos.y < SEA + 1.5 ? '🌊 바다' : ZONE_NAMES[zoneMap[zz * W + zx]];
 }
@@ -1816,7 +2102,7 @@ function save() {
   try {
     const e = []; edits.forEach((v, k) => e.push(k, v));
     const pets = mobs.filter(m => m.pet).map(m => [m.type, +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2)]);
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ seed, edits: e, inv, slots, selSlot, pos: player.pos.toArray(), yaw, pitch, time, spawn: spawn.toArray(), inf, soundOn, hp: player.hp, pets }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ seed, d: D, edits: e, inv, slots, selSlot, pos: player.pos.toArray(), yaw, pitch, time, spawn: spawn.toArray(), inf, soundOn, hp: player.hp, pets }));
   } catch (err) { console.warn('save failed', err); }
 }
 function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; } }
@@ -2005,6 +2291,7 @@ function startGame(fresh) {
   $('title').classList.add('hidden'); $('loading').classList.remove('hidden');
   setTimeout(() => {
     const sv = fresh ? null : loadSave();
+    fling = null; boat.on = false; if (boat.mesh) boat.mesh.visible = false;
     mobs.slice().forEach(m => m.remove()); lit.splice(0).forEach(l => scene.remove(l.mesh));
     projs.splice(0).forEach(p => scene.remove(p.mesh)); [...turrets.keys()].forEach(removeTurret);
     seed = sv ? sv.seed : (Math.random() * 1e9) | 0;
@@ -2013,7 +2300,7 @@ function startGame(fresh) {
     baseWorld = world.slice(); // the untouched world, used to regrow mountain and desert every morning
     scanLights();
     if (sv) for (let i = 0; i < sv.edits.length; i += 2) {
-      const k = sv.edits[i], v = sv.edits[i + 1], x = k % W, z = ((k / W) | 0) % D, y = (k / (W * D)) | 0;
+      const sd = sv.d || OD, k = sv.edits[i], v = sv.edits[i + 1], x = k % W, z = ((k / W) | 0) % sd, y = (k / (W * sd)) | 0;
       setBlock(x, y, z, v);
     }
     mmInit();
@@ -2057,6 +2344,7 @@ function frame(now) {
     updateZombieSpawns(dt);
     updateSeaRespawn(dt);
     updateMonsters(dt, t);
+    updateVolcano(dt);
     updateTnt(dt);
     updateStuck(dt);
     updateProjectiles(dt);
@@ -2070,11 +2358,11 @@ function frame(now) {
     const t0 = performance.now(); let guard = 0;
     while (performance.now() - t0 < 8 && guard++ < 6) {
       let bi = -1, bd = 1e9;
-      for (let i = 0; i < chunks.length; i++) if (chunks[i].dirty) { const d = chunkDist(i); if (d < bd) { bd = d; bi = i; } }
+      for (let i = 0; i < chunks.length; i++) if (chunks[i].dirty) { const d = chunkDist(i); if (d < bd && d < VIS + 24) { bd = d; bi = i; } }
       if (bi < 0) break; buildChunk(bi);
     }
     visT -= dt;
-    if (visT <= 0) { visT = 0.3; for (let i = 0; i < chunks.length; i++) { const v = chunkDist(i) < VIS, c = chunks[i]; if (c.mesh) c.mesh.visible = v; if (c.wmesh) c.wmesh.visible = v; } }
+    if (visT <= 0) { visT = 0.3; for (let i = 0; i < chunks.length; i++) { const v = chunkDist(i) < VIS, c = chunks[i]; if (c.mesh) c.mesh.visible = v; if (c.wmesh) c.wmesh.visible = v; if ((c.mesh || c.wmesh) && chunkDist(i) > VIS + 70) dropChunk(c); } }
     updateHeld(dt, moving);
     updatePreview(now / 1000);
     renderer.clear();
@@ -2089,7 +2377,7 @@ buildIcons();
 toTitle();
 requestAnimationFrame(frame);
 // debug handle for testing in a browser console
-window.HC = { get player() { return player; }, get mobs() { return mobs; }, setTime: (t) => { time = t; }, noGrace: () => { zombieGrace = 0; zombieTimer = 0; },
+window.HC = { get LANDS() { return LANDS; }, boat, boardBoat, leaveBoat, sirenArrive, sirenOut, hitSiren, tapSiren, findSmash, groundY, setYaw: (a, b = 0) => { yaw = a; pitch = b; }, setKey: (k, v) => { keys[k] = v; }, chunks, get player() { return player; }, get mobs() { return mobs; }, setTime: (t) => { time = t; }, noGrace: () => { zombieGrace = 0; zombieTimer = 0; },
   setBlock, get, lightTnt, B, BL, get inv() { return inv; }, get slots() { return slots; }, get turrets() { return turrets; }, zoneAt: (x, z) => zoneMap[z * W + x], addItem,
   get lights() { return lights; }, get projs() { return projs; }, get monsters() { return monsters; }, DEEP, deepDist, updateStuck, updateTnt, regenZones, get edits() { return edits; }, stepMonsters: (dt) => updateMonsters(dt, performance.now() / 1000), get P() { return P; }, saveP, MOB, act,
   look: (x, y, z) => { const e = player.pos.y + 1.55, dx = x - player.pos.x, dy = y - e, dz = z - player.pos.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
