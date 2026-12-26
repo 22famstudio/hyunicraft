@@ -216,7 +216,18 @@ def(242, 'gem', '보석', { shape: 'item', solid: false, boxes: gemShape(0x5af0f
 def(243, 'ruby', '루비', { shape: 'item', solid: false, boxes: gemShape(0xe8305a) });
 def(244, 'emerald', '에메랄드', { shape: 'item', solid: false, boxes: gemShape(0x30d070) });
 def(245, 'bow', '활', { shape: 'item', tool: 'bow', solid: false, boxes: [b(.45, 0, .45, .55, .15, .55, 0x8a5a2b, T.plank), b(.38, .12, .45, .5, .3, .55, 0x8a5a2b, T.plank), b(.33, .28, .45, .43, .72, .55, 0x8a5a2b, T.plank), b(.38, .7, .45, .5, .88, .55, 0x8a5a2b, T.plank), b(.45, .85, .45, .55, 1, .55, 0x8a5a2b, T.plank), b(.6, .05, .49, .63, .95, .51, 0xeeeeee)] });
-def(246, 'sword', '나무 검', { shape: 'item', tool: 'sword', solid: false, boxes: [b(.44, .3, .46, .56, 1, .54, 0xd9a868, T.plank), b(.47, 0, .47, .53, .2, .53, 0x5a3a22), b(.3, .2, .44, .7, .3, .56, 0x7a5232, T.plank)] });
+// a pixel heart standing up in the x-y plane, 7 cells wide and 6 tall; hi = the shiny cell
+const HEART_ROWS = [[[1, 3], [4, 6]], [[0, 7]], [[0, 7]], [[1, 6]], [[2, 5]], [[3, 4]]];
+const heartBoxes = (x, y, z, w, h, d, col, tile, hi = 0xffffff, glow = 0) => {
+  const cw = w / 7, ch = h / 6, o = [];
+  HEART_ROWS.forEach((r, i) => r.forEach(([p, q]) => o.push([x + p * cw, y + h - (i + 1) * ch, z, x + q * cw, y + h - i * ch, z + d, col, tile, glow])));
+  o.push([x + cw, y + h - 2 * ch, z - .012, x + 2 * cw, y + h - ch, z + d + .012, hi, T.smooth, glow]);
+  return o;
+};
+// heart wands: tap to send a heart a short way (what the heart does is in SHOTS, game.js)
+const wandBoxes = (stick, stile, heart, tile, bow, hi, extra = []) => [b(.465, 0, .465, .535, .48, .535, stick, stile), b(.445, 0, .445, .555, .06, .555, bow), ...heartBoxes(.17, .42, .44, .66, .58, .12, heart, tile, hi),
+  b(.34, .32, .45, .46, .44, .55, bow), b(.54, .32, .45, .66, .44, .55, bow), b(.46, .35, .44, .54, .42, .56, hi), ...extra];
+def(246, 'wand', '하트봉', { shape: 'item', tool: 'wand', shot: 'heart', solid: false, boxes: wandBoxes(0xd9a868, T.plank, 0xff5a94, T.smooth, 0xfdd835, 0xffd0e0) });
 
 def(247, 'boat', '나무배', { shape: 'item', tool: 'boat', furn: true, solid: false, boxes: [b(.2, .2, .05, .8, .3, .95, 0x9a6a38, T.plank), b(.12, .3, 0, .22, .55, 1, 0xcc9c5e, T.plank), b(.78, .3, 0, .88, .55, 1, 0xcc9c5e, T.plank),
   b(.2, .3, 0, .8, .55, .1, 0xcc9c5e, T.plank), b(.2, .3, .9, .8, .55, 1, 0xcc9c5e, T.plank), b(.2, .42, .55, .8, .5, .72, 0x7a5232, T.plank), b(.47, .5, .12, .53, 1, .18, 0x7a5232), b(.53, .72, .13, .85, .98, .17, 0xe53935)] });
@@ -337,15 +348,14 @@ gear(238, 'aquarium', '수족관', [b(0, 0, 0, 1, .12, 1, 0x3a3a44), b(0, .92, 0
 gear(239, 'icethrone', '얼음 왕좌', [...throne(0x7ab4f0, 0xa8d8ff, 0xeaf6ff, T.ice), b(.1, 1, .07, .2, 1.24, .17, 0xa8d8ff, T.ice), b(.44, 1, .07, .56, 1.36, .17, 0xa8d8ff, T.ice), b(.8, 1, .07, .9, 1.24, .17, 0xa8d8ff, T.ice)], [[56, 3]], '눈 나라 임금님 자리', { snd: 'glass' });
 
 // ---------------------------------------------------------------- weapons from new materials
-// swords: dmg = hearts per hit (a zombie has 4), burn / freeze = seconds, slam = hits everyone around, loot = present for each win
+// wands: shot = the heart they send (SHOTS in game.js). hammer: dmg = hearts per hit, slam = also hits everyone around
 const weapon = (id, key, name, tool, boxes, o) => def(id, key, name, Object.assign({ shape: 'item', tool, solid: false, boxes }, o));
-const blade = (c, tile, guard, grip = 0x5a3a22, extra = []) => [b(.43, .3, .46, .57, .92, .54, c, tile), b(.46, .92, .46, .54, 1, .54, c, tile), b(.47, 0, .47, .53, .2, .53, grip), b(.28, .2, .43, .72, .3, .57, guard), ...extra];
-weapon(330, 'ironsword', '철 검', 'sword', blade(0xe6eaee, T.smooth, 0x7a828a), { dmg: 2 });
-weapon(331, 'goldsword', '황금 검', 'sword', blade(GOLDC, T.smooth, GOLDD, 0x7a2440, [b(.45, .21, .57, .55, .29, .59, 0xe8305a)]), { dmg: 2, loot: 241 });
-weapon(332, 'gemsword', '보석 검', 'sword', blade(0x5af0f0, T.lamp, GOLDC, 0x2a4fd0, [b(.38, .45, .47, .62, .6, .53, 0x9af8f8)]), { dmg: 4 });
-weapon(333, 'lavasword', '용암 검', 'sword', blade(0xffffff, T.lava, OBS, OBS, [b(.39, .5, .47, .61, .62, .53, 0xffffff, T.lava)]), { dmg: 2, burn: 3, light: 5 });
-weapon(334, 'icesword', '얼음 검', 'sword', blade(0xa8d8ff, T.ice, 0x7ab4f0, 0x2a4f80, [b(.38, .38, .47, .43, .6, .53, 0xd8f0ff, T.ice), b(.57, .38, .47, .62, .6, .53, 0xd8f0ff, T.ice)]), { dmg: 1, freeze: 4 });
-weapon(335, 'hammer', '현무암 망치', 'sword', [b(.46, 0, .46, .54, .66, .54, 0x8a5a2b, T.plank), b(.2, .62, .34, .8, .96, .66, ROCK, T.basalt), b(.16, .66, .38, .2, .92, .62, DARK), b(.8, .66, .38, .84, .92, .62, DARK)], { dmg: 2, slam: 4 });
+weapon(330, 'ironwand', '철 하트봉', 'wand', wandBoxes(0x7a828a, T.smooth, 0xe6eaee, T.smooth, 0xff5a94, 0xffffff), { shot: 'ironheart' });
+weapon(331, 'goldwand', '황금 하트봉', 'wand', wandBoxes(GOLDD, T.smooth, GOLDC, T.smooth, 0xe8305a, 0xfff6c0, [b(.45, .66, .43, .55, .76, .57, 0xe8305a)]), { shot: 'goldheart' });
+weapon(332, 'gemwand', '보석 하트봉', 'wand', wandBoxes(GOLDC, T.smooth, 0x5af0f0, T.lamp, 0xb050e0, 0xffffff, [b(.02, .66, .47, .17, .76, .53, 0xffffff), b(.05, .76, .47, .14, .86, .53, 0xffffff), b(.83, .66, .47, .98, .76, .53, 0xffffff), b(.86, .76, .47, .95, .86, .53, 0xffffff)]), { shot: 'gemheart' });
+weapon(333, 'firewand', '불 하트봉', 'wand', wandBoxes(OBS, T.smooth, 0xffffff, T.lava, 0xff7a1e, 0xffe040, [b(.46, .9, .46, .54, 1.1, .54, 0xff7a1e), b(.24, 1, .46, .34, 1.1, .54, 0xffc030), b(.66, 1, .46, .76, 1.1, .54, 0xffc030)]), { shot: 'fireheart', light: 5 });
+weapon(334, 'icewand', '얼음 하트봉', 'wand', wandBoxes(0x7ab4f0, T.ice, 0xa8d8ff, T.ice, 0xffffff, 0xffffff, [b(.06, .7, .46, .17, .78, .54, 0xeaf6ff), b(.83, .7, .46, .94, .78, .54, 0xeaf6ff), b(.46, .9, .46, .54, 1.08, .54, 0xeaf6ff)]), { shot: 'iceheart' });
+weapon(335, 'hammer', '현무암 망치', 'hammer', [b(.46, 0, .46, .54, .66, .54, 0x8a5a2b, T.plank), b(.2, .62, .34, .8, .96, .66, ROCK, T.basalt), b(.16, .66, .38, .2, .92, .62, DARK), b(.8, .66, .38, .84, .92, .62, DARK)], { dmg: 2, slam: 4 });
 const bowBoxes = (c, tile, tip) => [b(.45, 0, .45, .55, .15, .55, tip), b(.38, .12, .45, .5, .3, .55, c, tile), b(.33, .28, .45, .43, .72, .55, c, tile), b(.38, .7, .45, .5, .88, .55, c, tile), b(.45, .85, .45, .55, 1, .55, tip), b(.6, .05, .49, .63, .95, .51, 0xeeeeee)];
 weapon(336, 'firebow', '불꽃 활', 'bow', bowBoxes(0xffffff, T.magma, 0xff8a20), { shot: 'fire' });
 weapon(337, 'icebow', '얼음 활', 'bow', bowBoxes(0xa8d8ff, T.ice, 0xffffff), { shot: 'ice' });
@@ -374,7 +384,7 @@ const opaque = (id) => id > 0 && BL[id].shape === 'cube' && !BL[id].transp;
 const ITEMS = []; BL.forEach((o, i) => { if (o && !o.noItem) ITEMS.push(i); });
 
 // ---------------------------------------------------------------- categories + recipes
-const WEAPONS = new Set([B.bow, B.sword, B.tnt, B.turret, B.fireturret, B.iceturret, B.laserturret, B.ironsword, B.goldsword, B.gemsword, B.lavasword, B.icesword, B.hammer, B.firebow, B.icebow, B.gembow, B.snowball, B.lavabomb, B.horn]);
+const WEAPONS = new Set([B.bow, B.wand, B.tnt, B.turret, B.fireturret, B.iceturret, B.laserturret, B.ironwand, B.goldwand, B.gemwand, B.firewand, B.icewand, B.hammer, B.firebow, B.icebow, B.gembow, B.snowball, B.lavabomb, B.horn]);
 const CATS = ['블록', '무기', '가구·소품', '동물'];
 function catOf(id) {
   const o = BL[id];
@@ -406,20 +416,20 @@ const RECIPES = [
   R(B.boat, 1, [[B.planks, 20]], '바다를 톡! 누르면 타고, 점프로 내려요'),
   R(B.concrete, 4, [[B.stone, 2], [B.gravel, 1]], '빌딩 벽 재료'), R(B.window, 2, [[B.glass, 1], [B.iron, 1]], '빌딩 창문'),
   R(B.streetlamp, 1, [[B.iron, 1], [B.torch, 1]], '길을 환하게 밝혀요'),
-  R(B.sword, 1, [[B.planks, 2]], '좀비를 4번 치면 물리쳐요'), R(B.bow, 1, [[B.planks, 2], [B.wool, 1]], '들고 누르면 화살을 쏴요'),
-  R(B.tnt, 1, [[B.sand, 2], [B.coal, 1]], '놓으면 2초 뒤 펑!'), R(B.turret, 1, [[B.iron, 2], [B.stone, 2]], '좀비가 오면 자동으로 쏴요'),
-  R(B.ironsword, 1, [[B.iron, 2], [B.planks, 1]], '좀비를 2번 치면 물리쳐요'), R(B.goldsword, 1, [[B.gold, 2], [B.planks, 1]], '2번 치면 끝! 물리칠 때마다 금 1개'),
-  R(B.icesword, 1, [[B.packedice, 2], [B.iron, 1]], '치면 4초 동안 꽁꽁 얼어요'), R(B.lavasword, 1, [[B.magma, 2], [B.obsidian, 1]], '한 번 치면 활활! 밤에도 빛나요'),
-  R(B.hammer, 1, [[B.basalt, 3], [B.planks, 1]], '쾅! 옆에 있는 괴물까지 날려요'), R(B.gemsword, 1, [[B.gem, 2], [B.iron, 1]], '제일 센 검! 한 방에 끝'),
+  R(B.wand, 1, [[B.planks, 2]], '화면을 누르면 하트가 뿅! 4번 맞히면 끝'), R(B.bow, 1, [[B.planks, 2], [B.wool, 1]], '들고 누르면 화살을 쏴요'),
+  R(B.tnt, 1, [[B.sand, 2], [B.coal, 1]], '놓으면 2초 뒤 펑!'), R(B.turret, 1, [[B.iron, 2], [B.stone, 2]], '좀비가 오면 하트를 자동으로 쏴요'),
+  R(B.ironwand, 1, [[B.iron, 2], [B.planks, 1]], '튼튼한 하트! 2번 맞히면 끝'), R(B.goldwand, 1, [[B.gold, 2], [B.planks, 1]], '황금 하트 2번이면 끝! 이기면 금 1개'),
+  R(B.icewand, 1, [[B.packedice, 2], [B.iron, 1]], '얼음 하트! 4초 동안 꽁꽁'), R(B.firewand, 1, [[B.magma, 2], [B.obsidian, 1]], '불 하트! 맞으면 활활. 밤에도 빛나요'),
+  R(B.hammer, 1, [[B.basalt, 3], [B.planks, 1]], '쾅! 옆에 있는 괴물까지 날려요'), R(B.gemwand, 1, [[B.gem, 2], [B.iron, 1]], '제일 센 하트! 한 방에 끝'),
   R(B.firebow, 1, [[B.bow, 1], [B.magma, 1]], '불화살! 맞으면 활활 타요'), R(B.icebow, 1, [[B.bow, 1], [B.packedice, 2]], '얼음 화살! 맞으면 꽁꽁'),
   R(B.gembow, 1, [[B.bow, 1], [B.gem, 2]], '화살 3개가 한꺼번에 슝!'), R(B.snowball, 4, [[B.snow, 1]], '화면을 누르면 던져요. 잠깐 얼어요'),
   R(B.lavabomb, 2, [[B.magma, 1], [B.coal, 1]], '던지면 펑! 블록은 안 부서져요'), R(B.horn, 1, [[B.streetlamp, 1], [B.iron, 1]], '와아! 괴물이 뒤로 날아가요'),
-  R(B.fireturret, 1, [[B.turret, 1], [B.magma, 2]], '불덩이를 자동으로 쏴요'), R(B.iceturret, 1, [[B.turret, 1], [B.packedice, 2]], '괴물을 자동으로 얼려요'),
-  R(B.laserturret, 1, [[B.turret, 1], [B.gem, 1]], '아주 멀리까지 레이저 발사!'),
+  R(B.fireturret, 1, [[B.turret, 1], [B.magma, 2]], '불 하트를 자동으로 쏴요'), R(B.iceturret, 1, [[B.turret, 1], [B.packedice, 2]], '얼음 하트로 자동으로 얼려요'),
+  R(B.laserturret, 1, [[B.turret, 1], [B.gem, 1]], '아주 멀리까지 반짝 하트 발사!'),
 ];
 NEWF.forEach(id => { const o = BL[id]; RECIPES.push(R(id, o.n || 1, o.rec, o.desc)); });
 FURN.forEach(id => { const o = BL[id]; RECIPES.push(R(id, o.n || 1, o.rec, o.bed ? '밤에 누르면 아침이 돼요' : o.light ? '주변이 환해져요' : '집을 꾸며요')); });
 RECIPES.forEach(r => { r.cat = catOf(r.out); });
 
-return { T, NT, makeAtlas, BL, B, CL, COLORS, ITEMS, FURN, RECIPES, CATS, ANIMAL_ID, catOf, isSolid, opaque, b, mulberry32 };
+return { T, NT, makeAtlas, BL, B, CL, COLORS, ITEMS, FURN, RECIPES, CATS, ANIMAL_ID, catOf, isSolid, opaque, b, heartBoxes, mulberry32 };
 })();

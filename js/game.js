@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = Math.random;
-const { T, NT, BL, B, ITEMS, RECIPES, CATS, ANIMAL_ID, catOf, isSolid, opaque, mulberry32 } = window.HCB;
+const { T, NT, BL, B, ITEMS, RECIPES, CATS, ANIMAL_ID, catOf, isSolid, opaque, heartBoxes, mulberry32 } = window.HCB;
 
 // ================================================================ WORLD SIZE
 // z 0..255 is the first island, z 256..447 holds the volcano island and the city (js/lands.js)
@@ -552,7 +552,6 @@ const sfx = {
   hit() { tone(160, 0.12, 'square', 0.15, 70); },
   swish() { noiseSfx(0.1, 0.12, 3000); },
   bow() { tone(400, 0.12, 'triangle', 0.18, 180); },
-  zap() { tone(1200, 0.06, 'square', 0.05, 600); },
   shock() { noiseSfx(0.5, 0.3, 4500); tone(1600, 0.35, 'sawtooth', 0.09, 180); setTimeout(() => tone(2400, 0.2, 'square', 0.06, 700), 90); },
   splash() { noiseSfx(0.35, 0.15, 700); },
   siren(v = .1) { for (let i = 0; i < 2; i++) setTimeout(() => { tone(430, .5, 'triangle', v, 860); setTimeout(() => tone(860, .5, 'triangle', v, 430), 480); }, i * 980); },
@@ -563,7 +562,7 @@ const sfx = {
   fire() { noiseSfx(0.35, 0.22, 1800); tone(240, 0.25, 'sawtooth', 0.05, 90); },
   slam() { noiseSfx(0.4, 0.5, 420); tone(95, 0.35, 'sine', 0.35, 40); },
   throwIt() { tone(300, 0.14, 'sine', 0.14, 620); },
-  laser() { tone(1900, 0.16, 'sawtooth', 0.05, 300); },
+  heart(v = .16, up = 1) { tone(660 * up, 0.07, 'sine', v, 990 * up); setTimeout(() => tone(990 * up, 0.1, 'sine', v * .8, 1400 * up), 60); },
   horn() { tone(330, 0.55, 'sawtooth', 0.13, 390); tone(495, 0.55, 'sawtooth', 0.08, 585); noiseSfx(0.4, 0.12, 1600); },
   boing() { tone(170, 0.28, 'sine', 0.25, 560); },
   drink() { [420, 360, 420, 360].forEach((f, i) => setTimeout(() => tone(f, 0.09, 'sine', 0.2, f * .7), i * 130)); },
@@ -1157,7 +1156,7 @@ function tapSiren(m) {
   const d = Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z);
   if (d > 6.5) { toast(josa(SIREN_NAME, '은', '는') + ' 먼저 건드리지 않으면 착해요! 멀리서 구경해요 👀', 1800); return; }
   if (cur() === B.tnt && has(B.tnt)) { if (m.bomb > 0) return; useItem(B.tnt); m.bomb = 2; sfx.place(B.tnt); toast('🧨 다이너마이트를 붙였어요! 2초 뒤 펑! 도망가요!', 1800); return; }
-  const id = cur(); sfx.swing(); if (id && BL[id].slam) sfx.slam(); hitSiren(m, id && BL[id].tool === 'sword' ? BL[id].dmg || 1 : .5);
+  const id = cur(); sfx.swing(); if (id && BL[id].slam) sfx.slam(); hitSiren(m, id && BL[id].tool === 'hammer' ? BL[id].dmg || 1 : .5);
 }
 function sirenBox(m, p) { return m.gone <= 0 && Math.abs(p.x - m.pos.x) < 1.9 && Math.abs(p.z - m.pos.z) < 1.9 && p.y > m.pos.y && p.y < m.pos.y + 9; }
 function updateSiren(m, dt, t) {
@@ -1364,7 +1363,8 @@ function damageZombie(m, dmg, fx, fz, eff = {}) { // eff: burn / freeze in secon
   if (eff.burn) { m.fireT = eff.burn; m.fireTick = .5; m.iceT = 0; sfx.fire(); }
   if (eff.freeze) { m.iceT = eff.freeze; m.fireT = 0; sfx.freeze(); }
   const l = Math.hypot(fx, fz) || 1;
-  m.vel.x = fx / l * 9; m.vel.z = fz / l * 9; m.vel.y = 5;
+  const push = !eff.heart ? 9 : eff.freeze ? .8 : 4; // a heart only nudges (frozen monsters slide), so the next heart still reaches
+  m.vel.x = fx / l * push; m.vel.z = fz / l * push; m.vel.y = eff.heart ? 3.5 : 5;
   const c = m.center(); burst(c.x, c.y, c.z, 0xff4040, 6, 2, .12, 2);
   if (m.hp <= 0) beatZombie(m, m.loot);
 }
@@ -1382,8 +1382,8 @@ function creepBoom(m) {
 
 // ================================================================ PROJECTILES + TURRETS
 const projs = [];
-const arrowGeo = new THREE.BoxGeometry(.06, .06, .7), boltGeo = new THREE.BoxGeometry(.16, .16, .16), ballGeo = new THREE.BoxGeometry(.3, .3, .3), beamGeo = new THREE.BoxGeometry(.07, .07, 1.6);
-// g = how fast it falls, stick = stays in the wall, siren = can hit 왱왱이, trail = sparks behind it
+const arrowGeo = new THREE.BoxGeometry(.06, .06, .7), ballGeo = new THREE.BoxGeometry(.3, .3, .3);
+// g = how fast it falls, stick = stays in the wall, siren = can hit 왱왱이, trail = sparks behind it, heart = a heart of that size (its colour is col, its shiny cell hi)
 const SHOTS = {
   arrow: { geo: arrowGeo, col: 0x8a5a30, g: 9, dmg: 2, stick: true, siren: true },
   fire: { geo: arrowGeo, col: 0xff7a1e, g: 9, dmg: 2, burn: 3, stick: true, siren: true, trail: 0xffa030 },
@@ -1391,16 +1391,64 @@ const SHOTS = {
   gem: { geo: arrowGeo, col: 0x5af0f0, g: 7, dmg: 2, stick: true, siren: true },
   snow: { geo: ballGeo, col: 0xf6faff, g: 13, dmg: .5, freeze: 1.5, siren: true, puff: 0xffffff },
   bomb: { geo: ballGeo, col: 0xff5a1e, g: 14, dmg: 0, boom: true, siren: true, trail: 0xffa030 },
-  bolt: { geo: boltGeo, col: 0xffe040, g: 0, dmg: 1, puff: 0xffe040 },
-  firebolt: { geo: boltGeo, col: 0xff7a1e, g: 0, dmg: 1, burn: 2, puff: 0xff7a1e, trail: 0xffa030 },
-  icebolt: { geo: boltGeo, col: 0xa8e4ff, g: 0, dmg: .5, freeze: 2.5, puff: 0xd8f0ff },
-  laser: { geo: beamGeo, col: 0x6af0f0, g: 0, dmg: 2, puff: 0x6af0f0 },
+  // heart wands
+  heart: { heart: .56, col: 0xff5a94, hi: 0xffe0ea, g: 0, dmg: 1, siren: true, trail: 0xffa8c8 },
+  ironheart: { heart: .6, col: 0xe4ecf4, hi: 0xff8ab0, g: 0, dmg: 2, siren: true, trail: 0xffffff },
+  goldheart: { heart: .6, col: 0xffce30, hi: 0xfffbe0, g: 0, dmg: 2, loot: B.gold, siren: true, trail: 0xfff0a0 },
+  gemheart: { heart: .78, col: 0x5af0f0, hi: 0xffffff, g: 0, dmg: 4, siren: true, trail: 0xb0ffff },
+  fireheart: { heart: .64, col: 0xff5a1e, hi: 0xffe040, g: 0, dmg: 2, burn: 3, siren: true, trail: 0xffa030 },
+  iceheart: { heart: .64, col: 0x7ac8ff, hi: 0xffffff, g: 0, dmg: 1, freeze: 4, siren: true, trail: 0xd8f0ff },
+  // turrets
+  bolt: { heart: .52, col: 0xff5a94, hi: 0xffe0ea, g: 0, dmg: 1 },
+  firebolt: { heart: .54, col: 0xff5a1e, hi: 0xffe040, g: 0, dmg: 1, burn: 2, trail: 0xffa030 },
+  icebolt: { heart: .54, col: 0x7ac8ff, hi: 0xffffff, g: 0, dmg: .5, freeze: 2.5, trail: 0xd8f0ff },
+  laser: { heart: .6, col: 0x5af0f0, hi: 0xffffff, g: 0, dmg: 2, trail: 0xb0ffff },
 };
-for (const k in SHOTS) SHOTS[k].mat = new THREE.MeshBasicMaterial({ color: SHOTS[k].col });
-function shoot(from, dir, speed, kind) {
+const matHeart = new THREE.MeshBasicMaterial({ vertexColors: true });
+for (const k in SHOTS) {
+  const S = SHOTS[k]; if (!S.heart) { S.mat = new THREE.MeshBasicMaterial({ color: S.col }); continue; }
+  const mb = new MB(), w = S.heart; for (const q of heartBoxes(-w / 2, -w * .45, -w * .14, w, w * .9, w * .28, S.col, T.smooth, S.hi, 1)) mb.box(...q);
+  S.geo = mb.geometry(); S.mat = matHeart;
+}
+function shoot(from, dir, speed, kind, o) { // o: life, off = where it starts on screen, fx = only for show
   const S = SHOTS[kind], mesh = new THREE.Mesh(S.geo, S.mat);
-  mesh.position.copy(from); scene.add(mesh);
-  projs.push({ pos: from.clone(), vel: dir.clone().normalize().multiplyScalar(speed), mesh, kind, S, life: 4, stuck: false, g: S.g, dmg: S.dmg });
+  mesh.position.copy(from); if (S.heart) mesh.scale.setScalar(.01); scene.add(mesh);
+  const p = Object.assign({ pos: from.clone(), vel: dir.clone().normalize().multiplyScalar(speed), mesh, kind, S, life: 4, age: 0, size: 1, stuck: false, g: S.g, dmg: S.dmg }, o);
+  projs.push(p); return p;
+}
+function heartPop(pos, kind, n = 4) { // little hearts float up where a heart lands
+  for (let i = 0; i < n; i++) shoot(pos, _p.set(rand() - .5, .5 + rand() * .6, rand() - .5), 1.6 + rand(), kind, { fx: true, life: .5 + rand() * .3, size: .38 });
+}
+// wand: a heart hops out of the wand and flies WAND_R blocks
+const WAND_R = 9, WAND_V = 20;
+let wandT = 0;
+function castHeart(w, o, d, far = WAND_R, fx = false) {
+  d.normalize(); const right = new V3(1, 0, 0).applyQuaternion(camera.quaternion), up = new V3(0, 1, 0).applyQuaternion(camera.quaternion);
+  doSwing('bow'); sfx.heart();
+  shoot(o.clone().addScaledVector(d, .5), d, WAND_V, w.shot, { fx, wand: true, life: Math.max(.08, (far - .5) / WAND_V), off: right.multiplyScalar(.42).addScaledVector(up, -.2).addScaledVector(d, .5) });
+}
+function foeNear(o, d) { // a monster close to where you tapped: small fingers often miss a little
+  let best = null, ba = .2;
+  for (const m of mobs) {
+    if (!m.M.hostile) continue;
+    const v = m.center().sub(o), l = v.length(); if (l > WAND_R) continue;
+    const a = v.divideScalar(l).angleTo(d); if (a > ba) continue;
+    const wall = voxelRay(o, v, l); if (wall && wall.t < l - .8) continue;
+    best = m; ba = a;
+  }
+  return best;
+}
+function wandAct(p) { // true = the tap is used up, false = also do what the tap does without a wand (dig, stroke an animal...)
+  if (p.k === 'use') return false;
+  const w = BL[cur()], o = raycaster.ray.origin.clone(), d = raycaster.ray.direction.clone();
+  const foe = p.k === 'mob' ? (p.mob.M.hostile ? p.mob : null) : p.k === 'monster' ? null : foeNear(o, d);
+  const giant = p.k === 'monster' && p.mon.def.siren && Math.hypot(p.mon.pos.x - o.x, p.mon.pos.z - o.z) < WAND_R + 1 ? p.mon : null;
+  if (!foe && !giant && (p.k === 'mine' || p.k === 'scoop' || p.k === 'mob' || p.k === 'monster')) {
+    castHeart(w, o, d, p.hit ? Math.min(WAND_R, p.hit.t) : p.mob ? Math.min(WAND_R, p.mob.center().distanceTo(o)) : WAND_R, true); return false;
+  }
+  if (wandT > 0) return true; wandT = .2;
+  if (foe) d.copy(foe.center()).sub(o); else if (giant) d.set(giant.pos.x - o.x, 1, giant.pos.z - o.z);
+  castHeart(w, o, d); return true;
 }
 function lavaBoom(c) { // splash of lava: hurts monsters only, never blocks, animals or you
   burst(c.x, c.y, c.z, 0xff7a1e, 34, 6, .3, 6, 9, .9); burst(c.x, c.y, c.z, 0xffd040, 18, 4, .2, 6, 9, .8); burst(c.x, c.y, c.z, 0x4a4448, 12, 3, .35, 4, 2, 1.2);
@@ -1410,9 +1458,10 @@ function lavaBoom(c) { // splash of lava: hurts monsters only, never blocks, ani
 }
 function updateProjectiles(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
-    const p = projs[i]; p.life -= dt;
+    const p = projs[i]; p.life -= dt; p.age += dt;
     let dead = p.life <= 0;
-    if (!p.stuck && !dead) {
+    if (p.fx && !dead) p.pos.addScaledVector(p.vel, dt);
+    else if (!p.stuck && !dead) {
       for (let s = 0; s < 4 && !dead; s++) {
         p.vel.y -= p.g * dt / 4; p.pos.addScaledVector(p.vel, dt / 4);
         for (const m of mobs) {
@@ -1426,14 +1475,22 @@ function updateProjectiles(dt) {
         if (dead) break;
         const id = get(Math.floor(p.pos.x), Math.floor(p.pos.y), Math.floor(p.pos.z));
         if (isSolid(id) || (id && id !== B.water && BL[id].shape === 'cube')) {
-          if (p.S.stick) { p.stuck = true; p.life = 2.5; } else { if (p.S.boom) lavaBoom(p.pos.clone()); else burst(p.pos.x, p.pos.y, p.pos.z, p.S.puff, 6, 1, .1, 1); dead = true; }
+          if (p.S.stick) { p.stuck = true; p.life = 2.5; } else { if (p.S.boom) lavaBoom(p.pos.clone()); else if (!p.S.heart) burst(p.pos.x, p.pos.y, p.pos.z, p.S.puff, 6, 1, .1, 1); dead = true; }
           break;
         }
       }
-      if (!dead && !p.stuck && p.S.trail && rand() < dt * 40) burst(p.pos.x, p.pos.y, p.pos.z, p.S.trail, 1, .3, .12, .5, 1, .4);
-      if (!dead && !p.stuck) { p.mesh.position.copy(p.pos); p.mesh.lookAt(_p.copy(p.pos).add(p.vel)); }
+      if (!dead && !p.stuck && p.S.trail && p.age > .06 && rand() < dt * 40) burst(p.pos.x, p.pos.y, p.pos.z, p.S.trail, 1, .3, .12, .5, 1, .4);
+      if (!dead && !p.stuck && !p.S.heart) { p.mesh.position.copy(p.pos); p.mesh.lookAt(_p.copy(p.pos).add(p.vel)); }
     }
-    if (dead) { scene.remove(p.mesh); projs.splice(i, 1); }
+    if (!dead && p.S.heart) { // hearts always face you, so they read as hearts from every side
+      p.mesh.position.copy(p.pos); if (p.off) p.mesh.position.addScaledVector(p.off, Math.max(0, 1 - p.age / .25));
+      p.mesh.quaternion.copy(camera.quaternion); p.mesh.rotateZ(Math.sin(p.age * 16) * .18);
+      p.mesh.scale.setScalar(p.size * Math.max(.01, Math.min(1, .35 + p.age * 7, p.life * 9)) * (1 + Math.sin(p.age * 22) * .1));
+    }
+    if (dead) {
+      scene.remove(p.mesh); projs.splice(i, 1);
+      if (p.S.heart && (!p.fx || p.wand)) heartPop(p.pos, p.kind, p.fx ? 2 : 4);
+    }
   }
 }
 const turrets = new Map();
@@ -1458,7 +1515,7 @@ function updateTurrets(dt) {
         dir.normalize();
         const from = hp.clone().addScaledVector(dir, .7);
         const block = voxelRay(from, dir, bd);
-        if (!block || block.t > bd - .8) { shoot(from, dir, t.K.shot === 'laser' ? 44 : 24, t.K.shot); t.K.shot === 'laser' ? sfx.laser() : sfx.zap(); t.cd = t.K.cd; } else t.cd = .3;
+        if (!block || block.t > bd - .8) { shoot(from, dir, t.K.shot === 'laser' ? 34 : 20, t.K.shot); sfx.heart(.07, t.K.shot === 'laser' ? 1.6 : 1.2); t.cd = t.K.cd; } else t.cd = .3;
       }
     } else { t.yaw += dt * .6; t.head.rotation.y = t.yaw; }
   }
@@ -1501,7 +1558,7 @@ function useFurniture(h, kind) {
     TUNE.forEach((f, i) => setTimeout(() => { if (f) tone(f, .2, 'triangle', .16); if (i % 4 === 0) tone(f ? f / 4 : 131, .16, 'sine', .22, 60); if (i % 2 === 0) burst(x, y + .5, z, [0xff5a8a, 0xffd040, 0x5ad0ff, 0x6af08a][(i / 2) % 4], 2, .8, .14, 3, 1.5, .9); }, i * 170));
   }
 }
-function updateGear(dt) { hornT -= dt; treatT -= dt; tuneT -= dt; }
+function updateGear(dt) { hornT -= dt; treatT -= dt; tuneT -= dt; wandT -= dt; }
 
 // ================================================================ ICONS + HELD ITEM
 const ICON = {};
@@ -1534,7 +1591,7 @@ function buildIcons() {
     const mesh = new THREE.Mesh(itemGeo(id), mat); sc.add(mesh);
     if (BL[id].door) { mesh.scale.setScalar(0.6); mesh.position.y = -0.3; }
     const tl = BL[id].tool;
-    if (tl === 'sword' || tl === 'bow') { mesh.quaternion.copy(cam.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.25, tl === 'bow' ? .3 : -.35, -.7))); mesh.scale.setScalar(1.75); } // big and slanted, easy to tell apart
+    if (tl === 'wand' || tl === 'hammer' || tl === 'bow') { mesh.quaternion.copy(cam.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.25, tl === 'bow' ? .3 : -.35, tl === 'wand' ? -.4 : -.7))); mesh.scale.setScalar(1.75); } // big and slanted, easy to tell apart
     else if (BL[id].shape === 'item' && !BL[id].animal && tl !== 'boat') mesh.scale.setScalar(1.4);
     r2.render(sc, cam); ICON[id] = cv.toDataURL();
     sc.remove(mesh);
@@ -1550,7 +1607,8 @@ let heldMesh = null, heldId = -1, swing = 0, swingSpeed = 3.6, equipT = 0, bob =
 function doSwing(kind) { swing = 1; swingSpeed = kind === 'place' ? 5.5 : kind === 'bow' ? 4.5 : 3.6; }
 function poseItem(id) {
   if (!heldMesh) return; const o = BL[id];
-  if (o.tool === 'sword') { heldMesh.scale.setScalar(.42); heldMesh.rotation.set(-1.05, 0, 0); heldMesh.position.set(0, .2, -.08); }
+  if (o.tool === 'wand') { heldMesh.scale.setScalar(.38); heldMesh.rotation.set(-.45, -.35, .1); heldMesh.position.set(-.03, .17, 0); }
+  else if (o.tool === 'hammer') { heldMesh.scale.setScalar(.42); heldMesh.rotation.set(-1.05, 0, 0); heldMesh.position.set(0, .2, -.08); }
   else if (o.tool === 'bow') { heldMesh.scale.setScalar(.45); heldMesh.rotation.set(-.1, -1.5, .2); heldMesh.position.set(-.04, .08, 0); }
   else if (o.tool === 'horn') { heldMesh.scale.setScalar(.44); heldMesh.rotation.set(.1, Math.PI, 0); heldMesh.position.set(0, .16, -.05); }
   else if (o.animal) { heldMesh.scale.setScalar(.4); heldMesh.rotation.set(0, 1.3, 0); heldMesh.position.set(0, .14, 0); }
@@ -1595,7 +1653,7 @@ function addItem(id, n = 1, quiet) {
   if (!quiet) { const p = $('pickup'); p.innerHTML = `+${n} ${img(id)} ${BL[id].name}`; p.classList.add('show'); clearTimeout(p._t); p._t = setTimeout(() => p.classList.remove('show'), 1100); }
 }
 function useItem(id) { if (inf) return; inv[id]--; if (inv[id] <= 0) delete inv[id]; renderHotbar(); }
-const CAT_ICON = { '블록': '🧱', '무기': '⚔️', '가구·소품': '🪑', '동물': '🐠' };
+const CAT_ICON = { '블록': '🧱', '무기': '💖', '가구·소품': '🪑', '동물': '🐠' };
 let bagCat = '블록';
 function renderBag() {
   $('bagSlots').innerHTML = slots.map((id, i) => `<div class="slot ${i === bagTarget ? 'sel' : ''} ${id ? '' : 'none'}" data-i="${i}">${id ? img(id) : ''}${id ? `<b>${inf ? '∞' : inv[id]}</b>` : ''}</div>`).join('');
@@ -1647,9 +1705,9 @@ const HELP = [
   ['⛰️', '산: 철, 금, 보석, 루비, 색깔 바위'], ['🌳', '숲: 참나무, 자작나무, 벚나무, 버섯'],
   ['🌼', '초원: 꽃, 풀, 호박, 수박, 건초'], ['❄️', '눈 나라: 눈, 얼음, 가문비나무, 에메랄드'],
   ['🏜️', '사막: 모래, 사암, 선인장, 붉은 흙벽'], ['🐠', '바다: 산호, 바다돌, 바다 등불'],
-  ['🌙', '밤에는 좀비가 나와요! 집 안에 숨어요'], ['🗡️', '나무 검으로 좀비를 4번 치면 물리쳐요 (맨손은 8번)'], ['💥', '크립펑펑이는 가까이 오면 깜빡이다 2초 뒤 펑! 얼른 멀리 도망가요 (블록은 안 부서져요)'],
-  ['🏹', '활을 들고 화면을 누르면 화살을 쏴요'], ['🔫', '터렛을 놓으면 좀비를 자동으로 쏴요'],
-  ['⚔️', '새 검: 철 검, 황금 검(금 1개 선물), 얼음 검(꽁꽁), 용암 검(활활), 보석 검(한 방!), 현무암 망치(쾅!)'], ['🎯', '불꽃 활, 얼음 활, 보석 활(화살 3개)은 활에 재료를 더해서 만들어요'],
+  ['🌙', '밤에는 좀비가 나와요! 집 안에 숨어요'], ['💗', '하트봉을 들고 화면을 누르면 하트가 뿅! 4번 맞히면 좀비를 물리쳐요 (맨손은 8번). 하트는 9칸까지 날아가요'], ['💥', '크립펑펑이는 가까이 오면 깜빡이다 2초 뒤 펑! 얼른 멀리 도망가요 (블록은 안 부서져요)'],
+  ['🏹', '활을 들고 화면을 누르면 화살을 쏴요'], ['🔫', '터렛을 놓으면 좀비에게 하트를 자동으로 쏴요'],
+  ['💖', '센 하트봉: 철, 황금(금 1개 선물), 얼음(꽁꽁), 불(활활), 보석(한 방!)'], ['🔨', '현무암 망치는 가까이 있는 괴물을 쾅! 옆 괴물도 같이 맞아요'], ['🎯', '불꽃 활, 얼음 활, 보석 활(화살 3개)은 활에 재료를 더해서 만들어요'],
   ['☃️', '눈덩이와 용암 폭탄은 들고 화면을 누르면 던져요. 용암 폭탄은 괴물만 맞고 블록은 안 부서져요'], ['📣', '왕확성기를 누르면 괴물이 뒤로 날아가요! 화난 왱왱이도 진정해요'],
   ['🤖', '터렛에 재료를 더하면 불꽃 터렛, 얼음 터렛, 레이저 터렛이 돼요'], ['🥤', '자판기와 돌 온천을 놓기 모드로 누르면 하트가 차요. 오락기와 스피커도 눌러 봐요!'], ['🤸', '트램펄린에 올라가면 슝! 점프를 누르고 있으면 더 높이 뛰어요'],
   ['🔥', '불빛 근처에는 좀비가 안 나와요'], ['🛏️', '침대를 누르면 잠자고 아침이 돼요'],
@@ -1771,7 +1829,8 @@ function planPlace(h) {
 }
 function act(sx, sy, alt) {
   if (player.dead || paused) return;
-  const p = planAt(sx, sy, alt);
+  const p = planAt(sx, sy, alt), hid = cur();
+  if (hid && BL[hid].tool === 'wand' && wandAct(p)) return;
   switch (p.k) {
     case 'bow': {
       const w = BL[cur()], n = w.multi || 1, from = p.o.addScaledVector(p.d, .6); doSwing('bow'); sfx.bow();
@@ -1811,7 +1870,7 @@ function releaseAnimal(hit, item) {
 function tapMob(m, tool) {
   const c = m.center();
   if (m.M.hostile) {
-    const w = tool === 'sword' ? BL[cur()] : null;
+    const w = tool === 'hammer' ? BL[cur()] : null;
     if (w && w.slam) slam(m, w);
     damageZombie(m, w ? w.dmg || 1 : .5, m.pos.x - player.pos.x, m.pos.z - player.pos.z, w || {}); return;
   }
@@ -2452,8 +2511,8 @@ function startGame(fresh) {
     for (let i = 0; i < chunks.length; i++) if (chunkDist(i) < (SMALL ? 40 : 56)) buildChunk(i);
     player.hp = sv && sv.hp > 0 ? sv.hp : 10; player.air = 10; player.dead = false; lastHearts = -1; lastAir = -1;
     yaw = sv ? sv.yaw : 0; pitch = sv ? sv.pitch : -0.15; time = sv ? sv.time : 0.03;
-    inv = sv ? sv.inv : { [B.bed]: 1, [B.planks]: 6, [B.torch]: 4, [B.sword]: 1 };
-    slots = sv && sv.slots ? sv.slots : [B.sword, B.planks, B.torch, B.bed, 0, 0];
+    inv = sv ? sv.inv : { [B.bed]: 1, [B.planks]: 6, [B.torch]: 4, [B.wand]: 1 };
+    slots = sv && sv.slots ? sv.slots : [B.wand, B.planks, B.torch, B.bed, 0, 0];
     selSlot = sv && sv.selSlot !== undefined ? sv.selSlot : 1;
     inf = sv ? !!sv.inf : false; soundOn = sv ? sv.soundOn !== false : true;
     wasNight = isNight(); zombieGrace = 20;
